@@ -6,10 +6,11 @@ pleasant to use on a phone and give the owner a short development loop for
 site-specific JavaScript and CSS. Browser-wide extension compatibility,
 extension stores, and Play distribution are outside the initial scope.
 
-Kurobuild completed the clean Chromium 159.0.8154.58 ARM64 baseline. The first
-independent patch changes the Android application label to KIWIE. The same
-Chromium revision, toolchain, GN configuration and APK target are used for the
-incremental experiment. [Build log](buildlog.md) · [Label patch](patches/README.md)
+The current development build runs on Teneichan with the KIWIE label, the
+custom adaptive launcher icon and the built-in OPULE preview. Kurobuild
+compiled a clean Chromium 159.0.8154.58 ARM64 baseline and reused its build
+tree, toolchain, GN configuration and APK target for all three patches.
+[Build log](buildlog.md) · [Patch notes](patches/README.md)
 
 ## Site modules
 
@@ -25,10 +26,11 @@ profile and preserve native navigation and the site's own submission and
 confirmation flow. Give each module its own persistent preferences and drafts
 storage. Page-accessible storage can continue to serve the site itself.
 
-Start with OPULE's built-in, read-only gallery preview on
+The first built-in module is OPULE's read-only gallery preview on
 `https://opu.peklo.biz/?page=userpanel`. It reuses the existing viewer for
-images and MP4s, opening media when requested. Follow with image selection
-and explicit upload after validating the gallery on Android.
+images and MP4s, opening media when requested. The owner verified the image
+preview in the signed-in gallery on Teneichan. Image selection and explicit
+upload are next.
 
 The owner reports that the recent Kapybara site is expected to move from
 `kapybara.cz` to `okoin.cz` and that classic `okoun.cz` will move to a

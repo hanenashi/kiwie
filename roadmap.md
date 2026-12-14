@@ -15,13 +15,14 @@
 
 ## 2. Ship a built-in OPULE gallery preview
 
-- Use the pinned OPULE viewer on the existing OPU user panel. Validate image
-  and MP4 selection, focus restoration, top-level origin and path gating,
-  reload, and absence of unsolicited media requests.
-- Validate the built-in isolated world on Android. Compare against a tightly
-  scoped Android extension core prototype when independently updatable
-  modules or profile-scoped storage require a choice. Compare the permission
-  model, patch size, dependencies and binary impact.
+- The bundled OPULE viewer passed the browser fixture for image and MP4
+  selection, focus restoration, origin and path gating, and user-triggered
+  media requests. The signed-in image preview also worked on Teneichan.
+- Check reload behavior and MP4 playback on Android. Compare the
+  isolated-world implementation against a tightly scoped Android
+  extension core prototype when independently updatable modules or
+  profile-scoped storage require a choice. Compare the permission model,
+  patch size, dependencies and binary impact.
 - Add OPULE image selection and explicit upload with Chromium's Android
   picker, media permissions and downloads. Preserve the site's session and
   confirmation flow. [Pinned integration findings](archaeology.md)

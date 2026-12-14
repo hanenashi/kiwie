@@ -390,3 +390,9 @@ verified against the worker hash and the baseline signer. SHA-256 is
 `fe4c8dbe6a4a6585d9658e00216d5660fed19fcd912e127807afef71f4aa1e44`.
 Peak CPU and SSD samples were 81 °C and 40 °C. SMART CRC stayed at 70,
 with no new SATA, filesystem or OOM events observed.
+
+With owner approval, installed the icon build over the existing OPULE build
+on Teneichan via Overture's `teneadb` and `adb install -r`. The update kept
+the app data. The APK installed on the phone matched the verified SHA-256,
+and Android reported a successful warm launch of Chromium's tabbed activity
+in 323 ms.
