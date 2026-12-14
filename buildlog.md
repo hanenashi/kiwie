@@ -1,0 +1,64 @@
+# KIWIE baseline build log
+
+Times use UTC. This log records verified observations and intended next stages
+separately. Full output and resource samples stay outside Git.
+
+## 2026-12-14
+
+| Time | Result |
+| --- | --- |
+| 02:44–02:46 | Beechan verified a fresh SSH session using its existing key and the saved host key. Inventoried CPU, RAM, firmware-visible board, disks, swap, filesystem, kernel and temperatures. See [hardware.md](hardware.md). |
+| 02:47–02:50 | Ran the Kurobuild provisioning script through the owner's authorized terminal. Refreshed APT, installed outstanding eligible updates and worker tools, installed Tailscale, masked sleep targets, and configured approximately 20 GiB swap. Rechecked SSH from a separate connection after disabling password and keyboard-interactive authentication. A phased `fwupd` update remained listed and AppArmor requested a reboot. |
+| 02:48–02:52 | Downloaded the primary tree in detached tmux using `git fetch --depth=1 --no-tags origin refs/tags/159.0.8154.58`. Checked out `dddaafb376caed960222ec039fe068737c3bb2db` and shallow-fetched depot_tools at `d0eecf0083822e749af55b64cdb0cd18e4c85520`. Bootstrap succeeded in 4 min 16 sec. The primary Git data occupied 1.5 GiB. |
+| 02:50 | Started Tailscale device enrollment. The operator-controlled terminal holds the one-time browser link. Collected SMART attributes. The SSD passed the overall threshold check and reported pending and uncorrectable sectors. |
+
+## Baseline configuration
+
+- Worker workspace outside Git, with separate pinned source and tools. The
+  current run uses `~/kiwie-worker/chromium-159` on native ext4.
+- Android ARM64 `chrome_public_apk` using `config/android-arm64.gn`, a local
+  non-official build with debug symbols disabled. Initial setting is
+  `KIWIE_JOBS=2`, passed explicitly to both gclient and autoninja.
+- The stage runner logs elapsed time, CPU counters and load, available RAM,
+  swap use and paging, available disk, disk I/O counters, temperatures and the
+  kernel's OOM counter. It stops the stage and keeps outputs if a system OOM
+  kill occurs or disk headroom drops below 35 GiB.
+- Dependency sync, hooks, GN validation, compilation duration, final APK size,
+  transfer and installation measurements are pending.
+
+## Worker commands
+
+Run from the KIWIE checkout or a deployed copy of its scripts and config.
+`chromium-android.sh source` resumes a partial source checkout.
+
+```sh
+workspace="$HOME/kiwie-worker/chromium-159"
+./scripts/chromium-android.sh source "$workspace"
+./scripts/chromium-android.sh host-deps "$workspace"
+./scripts/chromium-android.sh hooks "$workspace"
+KIWIE_JOBS=2 ./scripts/chromium-android.sh build "$workspace"
+./scripts/chromium-android.sh status "$workspace"
+```
+
+The host-deps command needs operator-authorized sudo. From the checkout, the
+unprivileged build can run in a detached tmux session:
+
+```sh
+tmux new-session -d -s kiwie-build './scripts/chromium-android.sh build "$HOME/kiwie-worker/chromium-159"'
+```
+
+Keep
+`$workspace/logs`, `src/out/KiwieBaseline` and the primary
+`source-bootstrap.log` for this initial run. Use the existing workspace for
+incremental retries.
+
+## Pixel handoff
+
+After a successful build, retrieve `src/out/KiwieBaseline/apks/ChromePublic.apk`
+by SCP to Beechan and compare its SHA-256. Inspect it with the pinned Android
+SDK tools for application ID, signing and native ABI. The expected upstream
+application ID is `org.chromium.chrome`. Connect via Overture's `teneadb` and
+check the device's ABI and whether the exact package is already installed
+using `pm path org.chromium.chrome`. Preserve any existing package and its
+data if there is a collision. The upstream development APK is for local
+testing. [Overture Android ADB workflow](https://github.com/hanenashi/overture/blob/main/teneichan_wireless_adb.md)

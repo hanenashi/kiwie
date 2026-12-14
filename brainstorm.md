@@ -1,7 +1,7 @@
 # KIWIE — Kiwi resurrection brainstorming
 
 Created: 2026-12-08  
-Status: planning / feasibility, no browser code or build infrastructure implemented yet.
+Status: baseline build feasibility. Kurobuild is provisioned and the upstream source checkout has started. See [buildlog.md](buildlog.md) for the current experiment state.
 
 ## 1. The idea
 
@@ -28,6 +28,7 @@ Priorities:
 | [Kiwi extension patches](https://github.com/kiwibrowser/chromium_extension_patches) | Historical extension implementation |
 | [kiwibrowsercn repositories](https://github.com/orgs/kiwibrowsercn/repositories) | Additional preserved source and build references |
 | [Chinese Docker recipe](https://github.com/kiwibrowsercn/docker_image) | Historical build environment, not assumed to work today |
+| [Bare](https://github.com/BareBrowser/bare-browser) | Modern Android build and resource constraints, plus extension and browser behavior references |
 | [Afterbird](https://github.com/danosito/afterbird) | Primary candidate for modern Android extension patches and build automation |
 | [Canopy](https://github.com/Facilitat-dev/kiwi-browser) | Alternative Afterbird-derived candidate |
 | [Cobalt](https://github.com/AurielSolaris/Cobalt) | Alternative browser revival and UI experiment |
@@ -37,7 +38,7 @@ Priorities:
 
 Previous investigation found that the original archived Kiwi source identifies a Chromium 105 baseline, while the final APK's advertised version should not be treated as proof of its actual engine version. Verify source tags, actual engine versions, and licences before relying on any fork.
 
-Afterbird appeared to have no newer published release after August 2026 when discussed; its current maintenance status, precise patch count, engine version and branch activity need rechecking. Do not depend on its maintainer for updates. Modern Chromium's desktop-Android extension infrastructure may make a smaller patch set possible; desktop support does not imply phone support out of the box.
+See [archaeology.md](archaeology.md) for the current review of Bare, Afterbird, and Cromite. Desktop Android support does not imply phone support out of the box.
 
 Preferred strategy: current stable Chromium + a carefully audited modern Android extension patch set + selectively restored Kiwi usability. Compare candidates on the same engine baseline where possible. Rebuilding original Kiwi is optional archaeology, not a production target.
 
@@ -45,32 +46,22 @@ Record provenance, licences, commit SHAs, dependencies and findings. Do not blin
 
 ## 3. Phase zero: Kurobuild, zero-investment local builder
 
-Kurochan is an older Intel i7 Windows 11 desktop with 16 GB RAM and an RTX 3060. Exact CPU model, motherboard capabilities and storage health still need to be measured. GPU is not needed for Chromium compilation.
+Kurobuild runs Ubuntu Server 24.04 LTS on the spare 512 GB SATA SSD in Kurochan.
+The Windows and data drives were physically disconnected during installation.
+The worker has an Intel Core i7-6700K with four cores and eight threads, 16 GiB
+of DDR4, and an Intel AX210-series Wi-Fi adapter. The RTX 3060 is idle during
+compilation. See [hardware.md](hardware.md) for measured capacity and SMART data.
 
-A spare 256 GB SSD is already physically installed with its cable disconnected. Use it for a completely independent, bootable Linux installation rather than modifying Windows or its existing WSL setup.
+Initial root capacity is about 468 GiB from ext4 and 437 GiB was available before
+provisioning. Approximately 20 GiB of active swap is configured. Beechan owns
+the orchestration, SSH access, build monitoring, and eventual Pixel QA.
+Kurobuild keeps its own SSH host key and Tailscale device identity. Only one
+OS runs on the machine at a time.
 
-Owner-assisted physical setup:
-
-1. Download and verify Ubuntu Server 24.04 LTS ISO from https://ubuntu.com/download/server and create an installation USB.
-2. Shut down Kurochan, disconnect power, physically disconnect all Windows/data drives, and connect the spare SSD.
-3. Connect wired Ethernet if available; boot installation USB.
-4. Install minimal Ubuntu Server on the spare disk only; use ext4 and necessary boot partitions. Proposed hostname: kurobuild; user: hanenashi. Enable OpenSSH. No desktop environment or unnecessary packages. Disk encryption is a trade-off for unattended boot, not a mandatory setting; use appropriate physical security if unencrypted.
-5. Verify the Linux disk boots independently. After setup, reconnect other drives with power off if desired; select OS through firmware boot menu. Never format or mount Windows/data drives for writes as part of this project.
-6. Log in locally and obtain the LAN address with hostname -I. Verify the SSH host-key fingerprint locally, then arrange initial authenticated access from Beechan; authorize Beechan's public key, never copy private keys. Confirm key login before changing password authentication.
-7. Beechan's Codex CLI can then handle remaining provisioning over SSH. Physical steps and owner approvals remain manual; ChatGPT can guide from installation-screen photos on Pixel.
-
-Proposed post-install provisioning:
-
-- Security updates, SSH, Tailscale, tmux, optionally Codex CLI on Kurobuild.
-- Register kurobuild as a separate host in [Overture](https://github.com/hanenashi/overture). Kurochan and Kurobuild are the same physical machine and cannot run simultaneously.
-- Avoid reusing Kurochan's Tailscale identity or SSH host keys.
-- Configure persistent SSH, safe authentication and unattended build sessions.
-- Disable automatic sleep during builds; verify cooling, temperatures, disk SMART health, memory and free storage.
-- Start with approximately 16 GiB swap, resize only if justified by measurements. Restrict parallel compilation and linker concurrency to avoid OOM.
-- Record actual CPU, RAM, filesystem and compiler versions. Keep secrets out of this public repository.
-- Use native Linux filesystem, not a mounted NTFS source tree.
-
-Provisional 256 GB budget: approximately 238 GiB before filesystem overhead. Example: 15 GiB OS/tools, 65 GiB source/dependencies, 95 GiB build outputs, 16–24 GiB swap, remaining capacity for working headroom. These are estimates, not measurements; actual source and outputs may exceed available storage. Check disk space after each phase, use shallow checkout where supported, avoid unnecessary targets, and stop safely if space becomes inadequate. No hardware purchases initially.
+Use native ext4 for the shallow checkout and output. Check actual disk usage
+and SMART data before increasing the workload. Initial parallelism is two
+local jobs. The build runner records resource samples and stops on an OOM kill
+or when free space drops below 35 GiB.
 
 ## 4. Build feasibility first
 
@@ -103,7 +94,7 @@ Keep provisioning and builds portable between local and cloud hosts. Initially u
 
 Possible future interfaces (not implemented):
 
-    codexon kurobuild
+    devto kurobuild
     kiwibuild local
     kiwibuild cloud
     kiwibuild status
@@ -167,7 +158,7 @@ Benchmarks: APK/installed size, cold startup, idle and active RAM, unsolicited n
       docs/
       benchmarks/
 
-Only this brainstorm is being initialized now. Keep full Chromium checkout, output binaries and caches outside Git; publish artifacts separately when appropriate.
+Build scripts, the baseline config, and measured setup notes are now tracked. Keep the complete Chromium checkout, output binaries and caches outside Git.
 
 - Pin upstream revision, dependency/tool versions and third-party patches; document provenance and licences.
 - Store modifications as small ordered patches, each with purpose, rationale, upstream reference and tests. Retire patches when upstream supersedes them.
@@ -183,8 +174,8 @@ Only this brainstorm is being initialized now. Keep full Chromium checkout, outp
 
 ### Phase 0 — preparation
 - [x] Create KIWIE repository and capture brainstorming.
-- [ ] Install Ubuntu Server on spare SSD and establish verified Beechan SSH access.
-- [ ] Register Kurobuild in Overture; inventory hardware and resources.
+- [x] Install Ubuntu Server on spare SSD and establish verified Beechan SSH access.
+- [x] Add the Kurobuild workflow in Overture and inventory hardware and resources.
 - [ ] Audit candidate repos and licensing; capture original Kiwi reference material.
 
 ### Phase 1 — prove the build
@@ -209,6 +200,8 @@ Success is not merely compiling an APK once. Success is being able to maintain a
 
 ## 10. Immediate next action
 
-Owner: prepare installation USB, disconnect existing drives, install Ubuntu Server on the spare SSD, enable OpenSSH and obtain its LAN address. Ask for assistance from Pixel as needed.
-
-Beechan/Codex: after authenticated SSH and owner handoff, inventory Kurobuild and draft provisioning/build scripts. Do not begin expensive rentals, broad source changes or production release work yet.
+Continue the pinned standalone ARM64 upstream build experiment. Validate the
+worker after reboot and keep the original checkout and logs for resuming.
+The CPU has four physical cores and 16 GiB RAM. Bare reports OOM kills at that
+RAM size in its Docker environment, so treat this attempt as a measured
+experiment. Stay within the existing hardware and avoid paid resources.
