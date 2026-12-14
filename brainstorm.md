@@ -25,10 +25,16 @@ profile and preserve native navigation and the site's own submission and
 confirmation flow. Give each module its own persistent preferences and drafts
 storage. Page-accessible storage can continue to serve the site itself.
 
-Start with one built-in, read-only KIWOUN vertical slice. Compare a minimal
-origin-scoped loader with the cost of enabling and using Chromium's Android
-extension core in a separate experiment. Evaluate package size, permission
-boundaries, storage isolation and the effort to adapt the other two modules.
+Start with OPULE's built-in, read-only gallery preview on
+`https://opu.peklo.biz/?page=userpanel`. It reuses the existing viewer for
+images and MP4s, opening media when requested. Follow with image selection
+and explicit upload after validating the gallery on Android.
+
+The owner reports that the recent Kapybara site is expected to move from
+`kapybara.cz` to `okoin.cz` and that classic `okoun.cz` will move to a
+destination still to be announced. Keep KIWOUN's priority provisional and
+confirm the live origins before implementing or migrating either Okoun
+module. The domain change does not block OPULE.
 [Chromium 159 integration notes](archaeology.md)
 
 ## Release model

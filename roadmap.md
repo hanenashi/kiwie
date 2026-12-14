@@ -13,20 +13,18 @@
   profile, same-signer upgrade and on-device rollback expectations. Keep the
   development APKs and release signing workflows distinct.
 
-## 2. Compare the smallest playable module implementations
+## 2. Ship a built-in OPULE gallery preview
 
-- Make a small KIWOUN read-only fixture. Reuse its CSS and a subset of its
-  document-start scripts and settings. Test the exact origins
-  `https://www.okoun.cz` and `https://okoun.cz`, including navigation away,
-  redirects, subframes, lookalike domains, and same-document navigation.
-- Prototype a built-in isolated-world loader with profile-scoped module
-  storage. Prototype the equivalent using Chromium's Android extension core
-  and a tightly scoped packaged extension. Use separate experimental build
-  configurations and compare patch size, dependencies, binary impact, startup
-  and negative security tests.
-- Establish behavior for module load failure, new document, SPA navigation,
-  reload and browser restart. Select the smallest approach that passes the
-  security and lifecycle checks. [Pinned integration findings](archaeology.md)
+- Use the pinned OPULE viewer on the existing OPU user panel. Validate image
+  and MP4 selection, focus restoration, top-level origin and path gating,
+  reload, and absence of unsolicited media requests.
+- Validate the built-in isolated world on Android. Compare against a tightly
+  scoped Android extension core prototype when independently updatable
+  modules or profile-scoped storage require a choice. Compare the permission
+  model, patch size, dependencies and binary impact.
+- Add OPULE image selection and explicit upload with Chromium's Android
+  picker, media permissions and downloads. Preserve the site's session and
+  confirmation flow. [Pinned integration findings](archaeology.md)
 
 ## 3. Add module releases independently of Chromium
 
@@ -47,12 +45,13 @@
 
 ## 4. Expand the site workflows
 
-- Add BOKOUN read navigation and durable drafts first. Continue same-origin
-  authenticated traffic through the browser. Enable writes with a deliberate
-  native submission UI and test ambiguous results without automatic retries.
-- Add OPULE gallery and image selection, then explicit upload. Reuse Chromium
-  Android's picker, media permissions and downloads. Test cross-site origin
-  isolation and preserve OPULE's separate site session.
+- Confirm the Kapybara and classic Okoun destinations after their announced
+  migration. Prioritize BOKOUN read navigation and durable drafts once its
+  origin is confirmed. Reassess KIWOUN against the confirmed classic site
+  and decide whether to port it. Keep each origin separately scoped.
+- Continue same-origin authenticated traffic through the browser. Enable
+  writes with a deliberate native submission UI and test ambiguous results
+  without automatic retries.
 - Add native toolbar actions and gestures once the module boundary is stable.
   Keep browser back navigation, accessibility and predictable external links.
 

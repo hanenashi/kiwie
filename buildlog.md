@@ -317,3 +317,42 @@ mode the public pages on `https://www.okoun.cz/` and
 navigation attempt timed out after the browser went into the background.
 Account-authenticated flows and posting remain outside this baseline smoke
 test. [Overture Android ADB workflow](https://github.com/hanenashi/overture/blob/main/teneichan_wireless_adb.md)
+
+## First OPULE integration
+
+The owner moved OPULE ahead of the Okoun modules while the Okoun and Kapybara
+origins are in transition. Patch 0002 bundles the read-only OPULE viewer from
+revision `e3787cd05f9c9d72c2f336bed6c1df5a4139e964` and lists how the
+Chromium renderer gates the preview. [Patch notes](patches/README.md)
+
+At 13:18 UTC, the first six-job incremental run generated GN files and
+completed 242 Siso actions before the C++ compiler rejected
+`blink::WebString::FromUTF8`. The pinned headers declare `FromUtf8`.
+Corrected both calls and resumed at 13:20 UTC with the existing build outputs
+and Siso metadata. The Chromium revision, GN arguments, toolchain and
+`chrome_public_apk` target were the same as the label-only build.
+
+A headless Chromium fixture loaded the JS in a CDP isolated world at a
+phone-sized viewport. It verified the image and MP4 previews, navigation,
+focus restoration and no media requests before interaction. The fixture
+rejected a lookalike host, a non-default HTTPS port, other paths and a
+same-origin subframe. Existing gallery links were present. The fixture and
+build evidence are under `~/kiwie-evidence/kurobuild-2026-12-14/opule` on
+Beechan.
+
+The retry completed at 13:25:14 UTC. Siso reported 445 actions in 4 min
+57 sec. The failed attempt and the successful retry spent 370 seconds in
+the compile stage altogether. Peak sampled CPU and SSD temperatures were
+81 °C and 40 °C. Minimum available RAM was 4.37 GiB and peak swap use
+was 1.06 GiB. SMART CRC stayed at 70. The kernel journal showed no new SATA
+link errors, filesystem errors or OOM kills during the two attempts. The
+sampler exposes SSD temperature and CRC for this run.
+
+The 517,042,599-byte APK reported Chromium 159.0.8154.58, label KIWIE and
+ABI `arm64-v8a`. Verified both packaged OPULE resources byte for byte.
+The APK uses package `org.chromium.chrome` and the same development signer
+as the baseline. Its SHA-256 is
+`a5e6c80ee02a8796955c14e26635812c0aa9da05538d9ff08c4513d6a19cdc28`.
+The baseline, label-only and OPULE APKs occupy separate artifact paths on
+Beechan. The OPULE APK would update the baseline package on Teneichan, so
+its on-device and signed-in gallery test is pending owner approval.

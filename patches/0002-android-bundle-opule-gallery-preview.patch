@@ -1,0 +1,259 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/common/ChromeIsolatedWorldIds.java b/chrome/android/java/src/org/chromium/chrome/browser/common/ChromeIsolatedWorldIds.java
+index de075fe4601fc7449ea53f532e8d51c6f84f940d..8105f8ade6fa5c070fd24d8b43c721f70061f634 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/common/ChromeIsolatedWorldIds.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/common/ChromeIsolatedWorldIds.java
+@@ -25,6 +25,7 @@ import java.lang.annotation.RetentionPolicy;
+     ChromeIsolatedWorldIds.ISOLATED_WORLD_ID_CHROME_INTERNAL,
+     ChromeIsolatedWorldIds.ISOLATED_WORLD_ID_AUTOFILL_CUSTOM_FORM_CONTROLS,
+     ChromeIsolatedWorldIds.ISOLATED_WORLD_ID_ACTOR,
++    ChromeIsolatedWorldIds.ISOLATED_WORLD_ID_KIWIE_OPULE,
+     ChromeIsolatedWorldIds.ISOLATED_WORLD_UNUSED_MAC,
+     ChromeIsolatedWorldIds.ISOLATED_WORLD_ID_UNUSED_EXTENSIONS
+ })
+@@ -37,7 +38,8 @@ public @interface ChromeIsolatedWorldIds {
+     int ISOLATED_WORLD_ID_AUTOFILL_CUSTOM_FORM_CONTROLS =
+             IsolatedWorldIds.ISOLATED_WORLD_ID_CONTENT_END + 4;
+     int ISOLATED_WORLD_ID_ACTOR = IsolatedWorldIds.ISOLATED_WORLD_ID_CONTENT_END + 5;
+-    int ISOLATED_WORLD_UNUSED_MAC = IsolatedWorldIds.ISOLATED_WORLD_ID_CONTENT_END + 6;
+-    int ISOLATED_WORLD_ID_UNUSED_EXTENSIONS = IsolatedWorldIds.ISOLATED_WORLD_ID_CONTENT_END + 7;
++    int ISOLATED_WORLD_ID_KIWIE_OPULE = IsolatedWorldIds.ISOLATED_WORLD_ID_CONTENT_END + 6;
++    int ISOLATED_WORLD_UNUSED_MAC = IsolatedWorldIds.ISOLATED_WORLD_ID_CONTENT_END + 7;
++    int ISOLATED_WORLD_ID_UNUSED_EXTENSIONS = IsolatedWorldIds.ISOLATED_WORLD_ID_CONTENT_END + 8;
+ }
+ // LINT.ThenChange(//chrome/common/chrome_isolated_world_ids.h)
+diff --git a/chrome/common/chrome_isolated_world_ids.h b/chrome/common/chrome_isolated_world_ids.h
+index a095f3c9f5f3bfe846df83ec349c886b6f1685fa..fb8443fa50b9dc382b4caa4bb2e11f8eba0aa090 100644
+--- a/chrome/common/chrome_isolated_world_ids.h
++++ b/chrome/common/chrome_isolated_world_ids.h
+@@ -25,6 +25,9 @@ enum ChromeIsolatedWorldIDs {
+   // Isolated world ID for Chrome Actor.
+   ISOLATED_WORLD_ID_ACTOR,
+ 
++  // Isolated world for KIWIE's bundled OPULE viewer.
++  ISOLATED_WORLD_ID_KIWIE_OPULE,
++
+ #if BUILDFLAG(IS_MAC)
+   // Isolated world ID for AppleScript.
+   ISOLATED_WORLD_ID_APPLESCRIPT,
+diff --git a/chrome/renderer/chrome_content_renderer_client.cc b/chrome/renderer/chrome_content_renderer_client.cc
+index 52f120d73c45b9a7be1486e8c9c5de5cbf4e1a05..d8271c5eceb03295a3ddbe2985b8444a4feb615a 100644
+--- a/chrome/renderer/chrome_content_renderer_client.cc
++++ b/chrome/renderer/chrome_content_renderer_client.cc
+@@ -181,6 +181,7 @@
+ #include "third_party/blink/public/web/web_plugin.h"
+ #include "third_party/blink/public/web/web_plugin_container.h"
+ #include "third_party/blink/public/web/web_plugin_params.h"
++#include "third_party/blink/public/web/web_script_source.h"
+ #include "third_party/blink/public/web/web_security_policy.h"
+ #include "third_party/blink/public/web/web_view.h"
+ #include "ui/base/l10n/l10n_util.h"
+@@ -1532,6 +1533,26 @@ void ChromeContentRendererClient::RunScriptsAtDocumentIdle(
+   extensions::ExtensionsRendererClient::Get()->RunScriptsAtDocumentIdle(
+       render_frame);
+   // |render_frame| might be dead by now.
++#elif BUILDFLAG(IS_ANDROID)
++  blink::WebLocalFrame* frame = render_frame->GetWebFrame();
++  if (!frame->IsOutermostMainFrame()) {
++    return;
++  }
++  blink::WebDocument document = frame->GetDocument();
++  const url::Origin origin = frame->GetSecurityOrigin();
++  if (document.IsPrerendering() || origin.opaque() ||
++      origin != url::Origin::Create(GURL("https://opu.peklo.biz/"))) {
++    return;
++  }
++
++  auto& resources = ui::ResourceBundle::GetSharedInstance();
++  document.InsertStyleSheet(blink::WebString::FromUtf8(
++      resources.LoadDataResourceString(IDR_KIWIE_OPULE_CSS)));
++  frame->ExecuteScriptInIsolatedWorld(
++      ISOLATED_WORLD_ID_KIWIE_OPULE,
++      blink::WebScriptSource(blink::WebString::FromUtf8(
++          resources.LoadDataResourceString(IDR_KIWIE_OPULE_JS))),
++      blink::BackForwardCacheAware::kAllow);
+ #endif
+ }
+ 
+diff --git a/chrome/renderer/resources/kiwie_opule.css b/chrome/renderer/resources/kiwie_opule.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..ba57e7c0b311d89542c7263ca62ffe030af9d6e0
+--- /dev/null
++++ b/chrome/renderer/resources/kiwie_opule.css
+@@ -0,0 +1,53 @@
++.kiwie-opule-preview,
++#kiwie-opule-viewer button {
++  min-height: 40px;
++  padding: 0.35rem 0.65rem;
++  color: #181d2a;
++  background: #f0f2f8;
++  border: 1px solid #b9c0d1;
++  border-radius: 0.4rem;
++  font: 600 0.875rem system-ui, sans-serif;
++}
++#kiwie-opule-viewer .viewer {
++  box-sizing: border-box;
++  width: min(940px, 96vw);
++  height: min(780px, 92dvh);
++  padding: 0;
++  border: 1px solid #b9c0d1;
++  border-radius: 0.6rem;
++  background: #f8f9fc;
++  color: #181d2a;
++  font: 1rem system-ui, sans-serif;
++}
++#kiwie-opule-viewer .viewer[open] { display: flex; flex-direction: column; }
++#kiwie-opule-viewer .viewer::backdrop { background: rgb(13 18 35 / 75%); }
++#kiwie-opule-viewer .viewer-head,
++#kiwie-opule-viewer .viewer-foot {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 0.5rem;
++  padding: 0.6rem;
++}
++#kiwie-opule-viewer .viewer-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++#kiwie-opule-viewer .viewer-content {
++  position: relative;
++  display: grid;
++  place-items: center;
++  flex: 1;
++  min-height: 0;
++  min-width: 0;
++  overflow: hidden;
++  background: #151824;
++}
++#kiwie-opule-viewer .viewer-content > img,
++#kiwie-opule-viewer .viewer-content > video { max-width: 100%; max-height: 100%; object-fit: contain; }
++#kiwie-opule-viewer .viewer-original {
++  position: absolute;
++  right: 0.5rem;
++  bottom: 0.5rem;
++  padding: 0.4rem;
++  border-radius: 0.25rem;
++  background: #f8f9fc;
++  color: #181d2a;
++}
+diff --git a/chrome/renderer/resources/kiwie_opule.js b/chrome/renderer/resources/kiwie_opule.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..48e1adf98aa49ffbf177aab7a03b5e70e919622e
+--- /dev/null
++++ b/chrome/renderer/resources/kiwie_opule.js
+@@ -0,0 +1,103 @@
++// KIWIE integration. Viewer source from OPULE e3787cd05f9c9d72c2f336bed6c1df5a4139e964.
++(() => {
++  'use strict';
++  if (window !== window.top || location.origin !== 'https://opu.peklo.biz' ||
++      location.pathname !== '/' || new URLSearchParams(location.search).get('page') !== 'userpanel') {
++    return;
++  }
++  const gallery = document.querySelector('.box-wrap');
++  if (!gallery || document.getElementById('kiwie-opule-viewer')) return;
++
++  const el = (tag, className, text) => {
++    const node = document.createElement(tag);
++    if (className) node.className = className;
++    if (text !== undefined) node.textContent = text;
++    return node;
++  };
++  const button = (text, className) => {
++    const node = el('button', className, text);
++    node.type = 'button';
++    return node;
++  };
++  // Scoped to this script; the OPU page receives no API.
++  const Opule = { ui: { el, button } };
++
++  (function () {
++    'use strict';
++    const O = Opule, { el, button } = O.ui;
++    class Viewer {
++      constructor(root) {
++        this.dialog = el('dialog', 'viewer');
++        this.dialog.setAttribute('aria-label', 'Zobrazení souboru');
++        this.title = el('span', 'viewer-title');
++        const close = button('Zavřít', 'viewer-close', 'close'); close.addEventListener('click', () => this.dialog.close());
++        const header = el('div', 'viewer-head'); header.append(this.title, close);
++        this.content = el('div', 'viewer-content');
++        this.previous = button('Předchozí', 'viewer-step', 'previous');
++        this.next = button('Další', 'viewer-step', 'next');
++        this.previous.addEventListener('click', () => this.step(-1)); this.next.addEventListener('click', () => this.step(1));
++        const footer = el('div', 'viewer-foot'); footer.append(this.previous, this.next);
++        this.dialog.append(header, this.content, footer); root.append(this.dialog);
++        this.dialog.addEventListener('close', () => { this.content.replaceChildren(); if (this.opener?.isConnected) this.opener.focus(); });
++        this.dialog.addEventListener('click', event => { if (event.target === this.dialog) this.dialog.close(); });
++        this.dialog.addEventListener('keydown', event => {
++          if (event.target.tagName === 'VIDEO') return;
++          if (event.key === 'ArrowLeft') { event.preventDefault(); this.step(-1); }
++          if (event.key === 'ArrowRight') { event.preventDefault(); this.step(1); }
++        });
++      }
++      open(items, id, opener) {
++        this.items = items; this.index = Math.max(0, items.findIndex(item => item.id === id)); this.opener = opener;
++        this.render(); this.dialog.showModal();
++      }
++      step(delta) { const index = this.index + delta; if (index < 0 || index >= this.items.length) return; this.index = index; this.render(); }
++      render() {
++        const item = this.items[this.index]; this.content.replaceChildren();
++        this.title.textContent = `${this.index + 1} / ${this.items.length} · ${item.name}`;
++        if (item.kind === 'image') {
++          const image = el('img'); image.src = item.url; image.alt = item.name; this.content.append(image);
++        } else if (item.kind === 'video') {
++          const video = el('video'); video.src = item.url; video.controls = true; video.preload = 'metadata'; this.content.append(video);
++        } else this.content.append(el('div', 'file-preview', item.extension.toUpperCase()));
++        const original = el('a', 'viewer-original', 'Otevřít originál'); original.href = item.url; original.target = '_blank'; original.rel = 'noopener noreferrer'; this.content.append(original);
++        this.previous.disabled = this.index === 0; this.next.disabled = this.index === this.items.length - 1;
++      }
++    }
++    O.Viewer = Viewer;
++  })();
++
++  function galleryItem(card) {
++    const link = card.querySelector('a.inbox-wrap[href]');
++    const id = card.querySelector('input[name="item[]"]')?.value;
++    if (!link || !/^\d+$/.test(id ?? '')) return null;
++    let url;
++    try {
++      url = new URL(link.getAttribute('href'), location.href);
++    } catch {
++      return null;
++    }
++    if (url.origin !== location.origin || url.username || url.password ||
++        !url.pathname.startsWith('/p/')) return null;
++    const filename = url.pathname.split('/').pop();
++    const extension = filename.split('.').pop().toLowerCase();
++    const kind = extension === 'mp4' ? 'video' :
++        /^(jpg|jpeg|png|gif|webp|avif|svg|bmp)$/.test(extension) ? 'image' : null;
++    if (!kind) return null;
++    let name = filename;
++    try { name = decodeURIComponent(filename); } catch {}
++    return { card, item: { id, url: url.href, name, kind, extension } };
++  }
++
++  const entries = Array.from(gallery.querySelectorAll('.box, .boxtop'), galleryItem).filter(Boolean);
++  if (!entries.length) return;
++  const root = el('div');
++  root.id = 'kiwie-opule-viewer';
++  document.body.append(root);
++  const viewer = new Opule.Viewer(root);
++  const items = entries.map(entry => entry.item);
++  for (const { card, item } of entries) {
++    const preview = button('Náhled OPULE', 'kiwie-opule-preview');
++    preview.addEventListener('click', () => viewer.open(items, item.id, preview));
++    card.append(preview);
++  }
++})();
+diff --git a/chrome/renderer/resources/renderer_resources.grd b/chrome/renderer/resources/renderer_resources.grd
+index a5a885aa4a4d3755c5a439a4c5e13c586482832b..7f340bd30ed4554d2e23f008ee46ff52fe5abf83 100644
+--- a/chrome/renderer/resources/renderer_resources.grd
++++ b/chrome/renderer/resources/renderer_resources.grd
+@@ -13,6 +13,10 @@
+       <include name="IDR_BLOCKED_PLUGIN_HTML" file="plugins/blocked_plugin.html" flattenhtml="true" type="BINDATA" />
+       <include name="IDR_DISABLED_PLUGIN_HTML" file="plugins/disabled_plugin.html" flattenhtml="true" type="BINDATA" />
+       <include name="IDR_PDF_PLUGIN_HTML" file="plugins/pdf_plugin.html" flattenhtml="true" type="BINDATA" />
++      <if expr="is_android">
++        <include name="IDR_KIWIE_OPULE_JS" file="kiwie_opule.js" type="BINDATA" />
++        <include name="IDR_KIWIE_OPULE_CSS" file="kiwie_opule.css" type="BINDATA" />
++      </if>
+     </includes>
+   </release>
+ </grit>

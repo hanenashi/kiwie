@@ -80,7 +80,7 @@ extension core without adopting a general-purpose extension product.
 | KIWOUN 0.2.30, `0d98e925` | MV3 content scripts and CSS at document start on the two classic Okoun HTTPS hostnames. The manifest requests `storage`, with no background service worker or asset exposure. Code uses asynchronous `chrome.storage.local` access and change notifications. | Reuse the ordered scripts and styles. Test settings, bookmarks and read position with a module-scoped adapter. The Android GeckoView wrapper already bundles the reader in a separate profile and supplies an app-private login UI. Use its session and navigation tests as references. [Manifest](https://github.com/hanenashi/kiwoun/blob/0d98e925e8d6fa1b933ecc476559fd32256be8ee/manifest.json) · [Android notes](https://github.com/hanenashi/kiwoun/blob/0d98e925e8d6fa1b933ecc476559fd32256be8ee/docs/android.md) |
 | BOKOUN 0.12.2, `7d0a7b23` | Document-start userscript on `https://kapybara.okoun.cz`. Its grants are `GM_getValue`, `GM_setValue` and `GM_registerMenuCommand`; it also has a page-storage fallback. The reader uses Kapybara's authenticated same-origin transport and keeps settings, drafts and compact read markers. | Preserve the script and same-origin request budget. Supply private storage and a native enable control, then test history and SPA navigation. Keep auth in the site's browser context and preserve native posting and confirmation. [Userscript](https://github.com/hanenashi/bokoun/blob/7d0a7b23f8512575c9c394622baee6954ffdfcad/bokoun.user.js) · [Request and QA notes](https://github.com/hanenashi/bokoun/blob/7d0a7b23f8512575c9c394622baee6954ffdfcad/README.md) |
 | BokounApp, `59b12354` | Native Android reader with an app-private WebView session, bounded local reader state and drafts. It uses `WebViewCompat.addWebMessageListener` with exact origin and main-frame checks, correlates requests, and uses the real site for confirmation. | Reuse its request IDs, cancellation, draft recovery and negative-origin tests as a design and QA reference. A Chromium renderer uses Mojo and document identity for its own transport. [Android transport](https://github.com/hanenashi/bokounapp/blob/59b123542da4cefad636124b48923f0fc3832738/app/src/main/java/com/hanenashi/bokounapp/transport/KapybaraWebViewTransport.kt) |
-| OPULE 0.1.18, `e3787cd0` | MV3 `document_idle` script restricted to `https://opu.peklo.biz`, with `storage`, packaged crop editor and icon assets. Uses `chrome.runtime.getURL` for assets and switches to origin storage in a WebView. Android variants use GeckoView, System WebView, and a native gallery/uploader with its own OPU session. | Carry the JS/CSS gallery and preference adapter first. Use app-private storage for module state and a restricted asset resolver for the editor. Add file selection and explicit upload after testing framing, asset origins and session separation. [Manifest](https://github.com/hanenashi/OPULE/blob/e3787cd05f9c9d72c2f336bed6c1df5a4139e964/manifest.json) · [Android notes](https://github.com/hanenashi/OPULE/blob/e3787cd05f9c9d72c2f336bed6c1df5a4139e964/docs/android.md) |
+| OPULE 0.1.18, `e3787cd0` | MV3 `document_idle` script restricted to `https://opu.peklo.biz`, with `storage`, packaged crop editor and icon assets. Uses `chrome.runtime.getURL` for assets and switches to origin storage in a WebView. Android variants use GeckoView, System WebView, and a native gallery/uploader with its own OPU session. | Start with the read-only viewer adapted to the native OPU gallery. For preferences and the editor, evaluate app-private storage and a restricted asset resolver. Add file selection and explicit upload after testing framing, asset origins and session separation. [Manifest](https://github.com/hanenashi/OPULE/blob/e3787cd05f9c9d72c2f336bed6c1df5a4139e964/manifest.json) · [Android notes](https://github.com/hanenashi/OPULE/blob/e3787cd05f9c9d72c2f336bed6c1df5a4139e964/docs/android.md) |
 
 ### Chromium 159 integration points
 
@@ -114,10 +114,16 @@ frames. Keep browser partitioning and native Android file permissions intact.
 
 The custom loader costs a new capability and storage implementation. The
 extension option can reuse tested match rules and settings APIs, with a
-larger Chromium build surface and Android integration cost. Build one
-read-only KIWOUN slice both ways before deciding. Check the checked-in
-repository state for OPULE's asset resolver and BOKOUN's use of GM storage
-before expanding the runtime contract. [Chrome content script API](https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts)
+larger Chromium build surface and Android integration cost. The first
+prototype bundles OPULE's viewer and scoped CSS as Android-only GRIT
+resources. In the pinned renderer's `RunScriptsAtDocumentIdle`, the Android
+development configuration checks for the exact HTTPS OPU origin in the
+outermost frame and skips prerendering. The script runs in a dedicated
+isolated world and checks the OPU user panel URL before adding controls.
+Gallery items use existing numeric IDs and same-origin `/p/` media URLs.
+Media loads on preview, with no module storage or native messages needed.
+Compare this against the extension option when testing asset resolution
+for OPULE or userscript storage for BOKOUN. [OPULE patch](patches/0002-android-bundle-opule-gallery-preview.patch) · [Chrome content script API](https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts)
 
 ### Independent GitHub release channels
 
