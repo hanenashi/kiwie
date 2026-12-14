@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# != 1 ]]; then
+    echo 'Usage: show-progress.sh CHROMIUM_WORKSPACE' >&2
+    exit 2
+fi
+
+workspace=$(realpath -- "$1")
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+viewer=$(command -v python3)
+session=kiwie-progress
+unset TMUX
+tmux_view=(tmux -L "$session")
+if ! "${tmux_view[@]}" has-session -t "=$session" 2>/dev/null; then
+    "${tmux_view[@]}" -f /dev/null new-session -d -s "$session" -n Progress \
+        "$viewer" "$script_dir/progress-display.py" logs "$workspace"
+    "${tmux_view[@]}" set-option -g mouse on
+    "${tmux_view[@]}" set-option -g history-limit 20000
+    "${tmux_view[@]}" set-option -g status off
+    "${tmux_view[@]}" bind-key -T root PageUp copy-mode -u
+    "${tmux_view[@]}" split-window -v -b -l 10 -t "$session:0.0" \
+        "$viewer" "$script_dir/progress-display.py" dashboard "$workspace"
+    "${tmux_view[@]}" select-pane -t "$session:0.1"
+fi
+exec "${tmux_view[@]}" attach-session -t "=$session"

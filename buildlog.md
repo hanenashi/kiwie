@@ -68,6 +68,21 @@ Keep `$workspace/logs`, `src/out/KiwieBaseline` and the primary
 `source-bootstrap.log` for this initial run. Use the existing workspace for
 incremental retries.
 
+## Scrollable console view
+
+On Kurobuild, the progress viewer can be attached from the console or SSH
+while the build continues in its own tmux session:
+
+```sh
+"$HOME/kiwie-worker/recipe/scripts/show-progress.sh" "$HOME/kiwie-worker/chromium-159"
+```
+
+The top pane shows live stage, disk, memory and activity. The lower pane
+follows the current stage log. Use PgUp or the mouse wheel to browse the log,
+`q` to return to the live view, and `Ctrl+b` then `d` to detach. If the view
+was opened in a separate virtual console, use Alt+F1 to return to tty1.
+This viewer requires no privileges after its terminal is available.
+
 ## Pixel handoff
 
 After a successful build, retrieve `src/out/KiwieBaseline/apks/ChromePublic.apk`
