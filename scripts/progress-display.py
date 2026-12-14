@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -428,6 +429,7 @@ def render(rows):
 
 def show_status(workspace):
     logs = workspace / "logs"
+    poweroff_hint = "  |  Ctrl+b then S: shutdown" if socket.gethostname().split(".")[0] == "kurobuild" else ""
     try:
         pipeline_start = stage_times((logs / "src-checkout.status").read_text())[0]
     except FileNotFoundError:
@@ -476,7 +478,7 @@ def show_status(workspace):
             end = finished or now
             stage_color = "green" if active or "exit=0 " in status else ("red" if "exit=" in status else "grey")
             rows = [
-                (None, f"KUROBUILD | KIWIE | Chromium Android ARM64    {now_text}"),
+                (None, f"KUROBUILD | KIWIE | Chromium Android ARM64    {now_text}{poweroff_hint}"),
                 (stage_color, f"Stage  {label}    {duration(end - started if started else None)}"
                               f"    Pipeline {duration(end - pipeline_start)}"),
                 ("grey" if cpu is None or reading.get("cpu_temperature_c") is None else None,

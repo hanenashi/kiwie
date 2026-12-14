@@ -261,6 +261,29 @@ def open_coordinator(workspace):
     return pid, fd
 
 
+def request_compile_interrupt(workspace, pid, fd):
+    """Share one SIGINT per coordinator between the guard and console."""
+    marker = workspace / "logs/compile-interrupt.lock"
+    with marker.open("a+") as record:
+        fcntl.flock(record, fcntl.LOCK_EX)
+        stat = read_text(Path(f"/proc/{pid}/stat"))
+        if not stat or select.select([fd], [], [], 0)[0]:
+            return False
+        started = stat.rsplit(")", 1)[1].split()[19]
+        key = f"{read_text(Path('/proc/sys/kernel/random/boot_id'))} {pid} {started}"
+        record.seek(0)
+        if record.read().strip() == key:
+            return False
+        try:
+            signal.pidfd_send_signal(fd, signal.SIGINT)
+        except ProcessLookupError:
+            return False
+        record.seek(0)
+        record.truncate()
+        print(key, file=record, flush=True)
+        return True
+
+
 def guard_report(logs, build_started, state, message, target=None):
     record = {
         "time": timestamp(),
@@ -312,11 +335,8 @@ def watch_resources(workspace):
                     break
                 reading = sample(workspace)
                 if reason := limits.stop_reason(reading, time.monotonic()):
-                    try:
-                        signal.pidfd_send_signal(fd, signal.SIGINT)
-                    except ProcessLookupError:
-                        break
-                    guard_report(logs, build_started, "stop requested", reason, pid)
+                    if request_compile_interrupt(workspace, pid, fd):
+                        guard_report(logs, build_started, "stop requested", reason, pid)
                     select.select([fd], [], [])
                     return 0
                 if select.select([fd], [], [], GUARD_SAMPLE_SECONDS)[0]:

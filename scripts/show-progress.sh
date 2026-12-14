@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+configure_only=false
+if [[ ${1:-} == --configure ]]; then
+    configure_only=true
+    shift
+fi
 if [[ $# != 1 ]]; then
-    echo 'Usage: show-progress.sh CHROMIUM_WORKSPACE' >&2
+    echo 'Usage: show-progress.sh [--configure] CHROMIUM_WORKSPACE' >&2
     exit 2
 fi
 
@@ -23,5 +28,14 @@ if ! "${tmux_view[@]}" has-session -t "=$session" 2>/dev/null; then
         "$viewer" "$script_dir/progress-display.py" dashboard "$workspace"
     "${tmux_view[@]}" select-pane -t "$session:0.1"
     "${tmux_view[@]}" set-hook -g client-attached "resize-pane -t $session:0.0 -y 17"
+fi
+if [[ $(hostname -s) == kurobuild ]]; then
+    printf -v shutdown_window 'new-window -n Shutdown %q %q %q' \
+        "$viewer" "$script_dir/shutdown-worker.py" "$workspace"
+    "${tmux_view[@]}" bind-key -T prefix S confirm-before \
+        -p 'Power off Kurobuild after the build is safe? (y/N)' "$shutdown_window"
+fi
+if "$configure_only"; then
+    exit 0
 fi
 exec "${tmux_view[@]}" attach-session -t "=$session"

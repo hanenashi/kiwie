@@ -268,6 +268,15 @@ to browse, `q` to return to live, and `Ctrl+b` then `d` to detach. On the
 physical monitor, Alt+F1 selects tty1 and Alt+F2 returns to the dashboard.
 Only the dashboard pane needs restarting when updating its presentation.
 
+### Power off from the dashboard
+
+Press `Ctrl+b` then uppercase `S`, confirm with `y`, and authorize the
+shutdown at Kurobuild's normal sudo prompt. The shutdown window sends a
+single SIGINT to the verified Siso or Ninja coordinator and waits for the
+workspace lock. Other guarded stages are allowed to finish. If the worker
+still holds the lock after two minutes, the request is cancelled and
+Kurobuild stays on. The record is in `logs/shutdown.log`.
+
 ## Graceful resource stops
 
 The compile runner starts a separate resource guard. It samples every five
