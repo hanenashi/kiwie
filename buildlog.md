@@ -27,6 +27,8 @@ fault evidence were copied to Beechan under `~/kiwie-evidence/kurobuild-2026-12-
 | 04:24 | Siso reported 11,566 of 97,185 tasks complete (11.9%) after 27 min 01 sec. The two-job ARM64 build was still running. See the compilation snapshot below. |
 | 08:36–08:37 | Confirmed Siso was running offline with `-local_jobs=2`. Sent one SIGINT to the Siso coordinator and waited for it to exit and release the worker lock. Siso reported 32,584 completed actions and zero failed actions before acknowledging the interrupt. Resumed with `KIWIE_JOBS=4` in the same output directory. |
 | 08:43 | Compared nearly five-minute samples before and after the job change. Verified incremental reuse and left the guarded build running with four jobs. |
+| 09:08–09:09 | Captured a native-heavy four-job baseline, sent one SIGINT to Siso, and waited for the worker lock to release. Siso reported 4,250 actions completed in that invocation and zero failed actions. Resumed offline at six local jobs using the same workspace, configuration and target. |
+| 09:18 | Compared native-heavy windows after excluding startup work. Six jobs produced 45.3 native actions/min versus 32.7 immediately before the restart. Retained six jobs after checking temperatures, RAM, swap and storage health. |
 
 The interrupted sync averaged 13.5% CPU across all logical CPUs. Sampled peak
 package temperature was 54 °C, minimum available RAM was 14.39 GiB and peak
@@ -82,6 +84,35 @@ speedup. SMART CRC stayed at 70, the ext4 and OOM counters stayed at zero,
 and the post-restart kernel journal showed no new SATA, ext4, or OOM
 events. Four jobs remained active after the observation window.
 
+## Four-job and six-job native comparison
+
+The source and GN argument checksum matched the preceding run. After a graceful
+Siso interrupt, the six-job invocation reused the same build and dependency
+state. Three sampled four-job objects still had identical timestamps and
+hashes. In the first check, none of 393 newly completed native output paths
+appeared among earlier completed paths.
+
+| Metric | Four jobs, 09:03:45–09:08:35 UTC | Six jobs, 09:13:11–09:18:01 UTC |
+| --- | ---: | ---: |
+| Sample duration | 290.2 s | 290.3 s |
+| Native CC/CXX actions per minute | 32.7 | 45.3 |
+| Native actions, with Blink subset | 158 total, 135 Blink | 219 total, 219 Blink |
+| CPU utilization, mean across logical CPUs | 50.8% | 76.0% |
+| Peak RAM used | 6.28 GiB | 7.54 GiB |
+| Minimum available RAM | 9.29 GiB | 8.03 GiB |
+| Peak swap used | 0.5 MiB | 0.5 MiB |
+| Peak CPU package temperature | 79 °C | 79 °C |
+| Peak SSD temperature | 40 °C | 40 °C |
+
+The six-job sample delivered about 39% more native actions per minute. These
+were different sets of source files in a single incremental build, so the
+observed rates leave whole-build speedup unknown. The initial six-job burst
+reached 82 °C in the sampled telemetry before the native-heavy window.
+Kurobuild exposes an 80 °C CPU cooling-control target and a 100 °C junction
+limit. The thermal-throttle counters remained at zero. SMART CRC held at 70,
+ext4 and OOM counts remained zero, and the kernel logged no new storage faults.
+The build continued at six jobs. [Linux coretemp documentation](https://www.kernel.org/doc/html/latest/hwmon/coretemp.html)
+
 ## Baseline configuration
 
 - Worker workspace outside Git, with separate pinned source and tools. The
@@ -89,7 +120,8 @@ events. Four jobs remained active after the observation window.
 - Android ARM64 `chrome_public_apk` using `config/android-arm64.gn`, a local
   non-official build with debug symbols disabled. Initial setting is
   `KIWIE_JOBS=2`, passed explicitly to both gclient and autoninja. The
-  running compilation was resumed with `KIWIE_JOBS=4` after measurement.
+  running compilation was measured at four and then six jobs. The active
+  invocation uses `KIWIE_JOBS=6`.
 - The stage runner logs elapsed time, CPU counters and load, available RAM,
   swap use and paging, available disk, disk I/O counters, temperatures and the
   kernel's OOM counter. It stops the stage and keeps outputs if a system OOM
