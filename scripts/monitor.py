@@ -2,10 +2,12 @@
 """Run a build stage, sample Linux worker resources, and preserve its exit status."""
 
 import datetime
+import fcntl
 from functools import lru_cache
 import json
 import os
 from pathlib import Path
+import select
 import shlex
 import shutil
 import signal
@@ -22,6 +24,13 @@ OOM_ERROR = r"oom-kill|Out of memory:|Killed process [0-9]+"
 STORAGE_ERROR = f"{ATA_ERROR}|{FS_ERROR}"
 SMART_PATH = Path("/run/kiwie-smart-sda.json")
 SMART_MAX_AGE = 150
+GUARD_SAMPLE_SECONDS = 5
+GUARD_SUSTAIN_SECONDS = 30
+CPU_STOP_C = 90
+CPU_URGENT_C = 95
+SSD_URGENT_C = 70
+MEMORY_STOP_BYTES = 1536 * 1024**2
+MEMORY_URGENT_BYTES = 768 * 1024**2
 
 
 def timestamp():
@@ -182,6 +191,142 @@ def storage_error(since):
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
+class ResourceLimits:
+    def __init__(self):
+        self.since = {}
+
+    def stop_reason(self, reading, now):
+        cpu = reading.get("cpu_temperature_c")
+        ssd = reading.get("ssd_temperature_c")
+        memory = reading.get("MemAvailable")
+        mib = 1024**2
+        if cpu is not None and cpu >= CPU_URGENT_C:
+            return f"CPU package {cpu:g} °C reached the {CPU_URGENT_C} °C stop limit"
+        if ssd is not None and ssd >= SSD_URGENT_C:
+            return f"SSD {ssd:g} °C reached the {SSD_URGENT_C} °C stop limit"
+        if memory is not None and memory <= MEMORY_URGENT_BYTES:
+            return f"Available RAM {memory / mib:.0f} MiB reached the {MEMORY_URGENT_BYTES // mib} MiB stop limit"
+
+        conditions = {
+            "cpu": cpu is not None and cpu >= CPU_STOP_C,
+            "ram": memory is not None and memory <= MEMORY_STOP_BYTES,
+        }
+        for name, active in conditions.items():
+            if not active:
+                self.since.pop(name, None)
+                continue
+            start = self.since.setdefault(name, now)
+            if now - start >= GUARD_SUSTAIN_SECONDS:
+                if name == "cpu":
+                    return f"CPU package at or above {CPU_STOP_C} °C for {GUARD_SUSTAIN_SECONDS} seconds"
+                return f"Available RAM at or below {MEMORY_STOP_BYTES // mib} MiB for {GUARD_SUSTAIN_SECONDS} seconds"
+        return ""
+
+
+def is_build_coordinator(proc, workspace):
+    try:
+        if proc.stat().st_uid != os.getuid():
+            return False
+        argv = (proc / "cmdline").read_bytes().rstrip(b"\0").split(b"\0")
+        name = Path(os.fsdecode(argv[0])).name
+        if name not in ("siso", "ninja") or b"chrome_public_apk" not in argv:
+            return False
+        if name == "siso" and b"ninja" not in argv:
+            return False
+        index = argv.index(b"-C")
+        if argv[index + 1] != b"out/KiwieBaseline":
+            return False
+        cwd = (proc / "cwd").resolve(strict=True)
+        return cwd in (workspace / "src", workspace / "src/out/KiwieBaseline")
+    except (OSError, ValueError, IndexError):
+        return False
+
+
+def open_coordinator(workspace):
+    candidates = [
+        proc for proc in Path("/proc").glob("[0-9]*")
+        if is_build_coordinator(proc, workspace)
+    ]
+    if len(candidates) != 1:
+        return None
+    proc = candidates[0]
+    pid = int(proc.name)
+    try:
+        fd = os.pidfd_open(pid)
+    except ProcessLookupError:
+        return None
+    if not is_build_coordinator(proc, workspace) or select.select([fd], [], [], 0)[0]:
+        os.close(fd)
+        return None
+    return pid, fd
+
+
+def guard_report(logs, build_started, state, message, target=None):
+    record = {
+        "time": timestamp(),
+        "build_started": build_started,
+        "state": state,
+        "message": message,
+        "watcher_pid": os.getpid(),
+        "coordinator_pid": target,
+    }
+    try:
+        state_path = logs / "resource-guard.json"
+        temp = logs / f".resource-guard.{os.getpid()}.json"
+        temp.write_text(json.dumps(record) + "\n")
+        temp.replace(state_path)
+        with (logs / "resource-guard.log").open("a") as log:
+            print(f"{record['time']} {state}: {message}", file=log)
+    except OSError as error:
+        print(f"Could not persist resource guard event: {error}", file=sys.stderr)
+    print(f"{record['time']} {state}: {message}", flush=True)
+
+
+def watch_resources(workspace):
+    workspace = workspace.resolve()
+    logs = workspace / "logs"
+    status = logs / "compile.status"
+    with (logs / "resource-guard.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            build_started = read_text(status)
+            if not build_started.startswith("running since "):
+                return 0
+            if coordinator := open_coordinator(workspace):
+                break
+            time.sleep(1)
+        else:
+            guard_report(logs, build_started, "unavailable", "No matching Siso or Ninja coordinator")
+            return 1
+
+        pid, fd = coordinator
+        try:
+            guard_report(logs, build_started, "armed", f"Watching build coordinator {pid}", pid)
+            limits = ResourceLimits()
+            while not select.select([fd], [], [], 0)[0]:
+                if read_text(status) != build_started:
+                    break
+                reading = sample(workspace)
+                if reason := limits.stop_reason(reading, time.monotonic()):
+                    try:
+                        signal.pidfd_send_signal(fd, signal.SIGINT)
+                    except ProcessLookupError:
+                        break
+                    guard_report(logs, build_started, "stop requested", reason, pid)
+                    select.select([fd], [], [])
+                    return 0
+                if select.select([fd], [], [], GUARD_SAMPLE_SECONDS)[0]:
+                    break
+            guard_report(logs, build_started, "ended", "Build coordinator exited", pid)
+            return 0
+        finally:
+            os.close(fd)
+
+
 def terminate_group(child):
     try:
         os.killpg(child.pid, signal.SIGTERM)
@@ -215,6 +360,15 @@ def run(workspace, stage, command):
         print(f"Logs: {stage_log}", flush=True)
         child = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         status_path.write_text(f"running since {timestamp()}\n")
+        guard = None
+        if stage == "compile":
+            try:
+                guard = subprocess.Popen(
+                    [sys.executable, str(Path(__file__).resolve()), "watch-resources", str(workspace)],
+                    stdout=log, stderr=subprocess.STDOUT,
+                )
+            except OSError as error:
+                print(f"Could not start resource guard: {error}", file=log, flush=True)
         reason = ""
         code = 1
         result = None
@@ -244,6 +398,12 @@ def run(workspace, stage, command):
             reason = "interrupted"
             code = 130
         finally:
+            if guard is not None:
+                try:
+                    guard.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    guard.terminate()
+                    guard.wait()
             terminate_group(child)
             elapsed = int(time.monotonic() - started)
             result_text = f"{timestamp()} exit={code} elapsed_seconds={elapsed}"
@@ -262,4 +422,9 @@ def interrupt(_signum, _frame):
 if __name__ == "__main__":
     for signum in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(signum, interrupt)
+    if len(sys.argv) == 3 and sys.argv[1] == "watch-resources":
+        try:
+            sys.exit(watch_resources(Path(sys.argv[2])))
+        except KeyboardInterrupt:
+            sys.exit(130)
     sys.exit(run(Path(sys.argv[1]), sys.argv[2], sys.argv[3:]))

@@ -390,6 +390,28 @@ def stage_network_baseline(logs, stage, started, reading):
     return {key: reading.get(key) for key in ("network_rx_bytes", "network_tx_bytes")} | {"partial": True}
 
 
+def resource_guard_row(logs, started, active):
+    if started is None:
+        return None
+    try:
+        guard = json.loads((logs / "resource-guard.json").read_text())
+        guard_started = stage_times(guard["build_started"])[0]
+        if guard_started is None or abs(guard_started - started) >= 2:
+            return None
+        if guard["state"] == "stop requested":
+            return "red", "HARDWARE  Resource stop · " + guard["message"]
+        if active and guard["state"] == "armed":
+            proc = Path("/proc") / str(guard["watcher_pid"]) / "cmdline"
+            if b"watch-resources" in proc.read_bytes().split(b"\0"):
+                return "green", "Resource stop guard armed"
+        if active:
+            return "grey", "Resource stop guard unavailable"
+    except (OSError, ValueError, KeyError, TypeError):
+        if active:
+            return "grey", "Resource stop guard unavailable"
+    return None
+
+
 def render(rows):
     size = shutil.get_terminal_size((100, 18))
     if size.lines < len(rows):
@@ -496,6 +518,8 @@ def show_status(workspace):
                         if progress.last_activity else "unavailable")
                 rows.append((None, f"Sync   {activity}  |  Last activity {idle}"))
             rows.extend(health.rows(reading))
+            if stage == "compile" and (guard := resource_guard_row(logs, started, active)):
+                rows.append(guard)
             rows.append((None, "BUILD LOG  |  PgUp or mouse wheel: scroll  ·  q: live  ·  Ctrl+b then d: detach"))
             render(rows)
             time.sleep(REFRESH)

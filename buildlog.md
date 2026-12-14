@@ -29,6 +29,7 @@ fault evidence were copied to Beechan under `~/kiwie-evidence/kurobuild-2026-12-
 | 08:43 | Compared nearly five-minute samples before and after the job change. Verified incremental reuse and left the guarded build running with four jobs. |
 | 09:08–09:09 | Captured a native-heavy four-job baseline, sent one SIGINT to Siso, and waited for the worker lock to release. Siso reported 4,250 actions completed in that invocation and zero failed actions. Resumed offline at six local jobs using the same workspace, configuration and target. |
 | 09:18 | Compared native-heavy windows after excluding startup work. Six jobs produced 45.3 native actions/min versus 32.7 immediately before the restart. Retained six jobs after checking temperatures, RAM, swap and storage health. |
+| 09:24 | Attached the graceful resource guard to the active six-job Siso invocation. Verified the existing build process and start time, then confirmed the guard was armed on the console. |
 
 The interrupted sync averaged 13.5% CPU across all logical CPUs. Sampled peak
 package temperature was 54 °C, minimum available RAM was 14.39 GiB and peak
@@ -200,6 +201,39 @@ The lower pane follows the current stage log. Use PgUp or the mouse wheel
 to browse, `q` to return to live, and `Ctrl+b` then `d` to detach. On the
 physical monitor, Alt+F1 selects tty1 and Alt+F2 returns to the dashboard.
 Only the dashboard pane needs restarting when updating its presentation.
+
+## Graceful resource stops
+
+The compile runner starts a separate resource guard. It samples every five
+seconds and treats the following as stop conditions:
+
+| Resource | Sustained for 30 seconds | On the next sample |
+| --- | ---: | ---: |
+| CPU package | At least 90 °C | At least 95 °C |
+| Available RAM | At most 1.5 GiB | At most 768 MiB |
+| SSD | — | At least 70 °C |
+
+These are conservative operating choices for Kurobuild. The CPU reports a
+100 °C junction limit. Available RAM uses Linux `MemAvailable`, which
+accounts for reclaimable memory. Missing sensor readings leave that check
+unavailable. A fast spike can occur between samples. The existing kernel,
+disk and OOM guards remain active.
+[Linux coretemp documentation](https://docs.kernel.org/hwmon/coretemp.html)
+
+On a trip, the watcher sends one SIGINT to the verified Siso or Ninja build
+coordinator. The build tool can save its incremental state as it exits.
+The guard leaves the build stopped for review and never cleans the output
+directory. The console shows the stop reason, which is also recorded in
+`logs/resource-guard.log` and `logs/resource-guard.json`.
+
+A guard can also attach to a compile that is already running, as it did for
+the first six-job build:
+
+```sh
+python3 ~/kiwie-worker/recipe/scripts/monitor.py watch-resources ~/kiwie-worker/chromium-159
+```
+
+Only one watcher can attach per workspace. It needs no sudo access.
 
 ## Pixel handoff
 
