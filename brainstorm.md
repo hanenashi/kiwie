@@ -1,7 +1,7 @@
 # KIWIE — Kiwi resurrection brainstorming
 
 Created: 2026-12-08  
-Status: baseline build feasibility. Kurobuild is provisioned and the pinned source is checked out. Android dependency sync is paused after a SATA link error. See [buildlog.md](buildlog.md) for the current experiment state.
+Status: baseline build feasibility. Kurobuild is provisioned and the pinned source is checked out. Android dependency sync resumed after a replacement SATA cable passed a verified read/write check. See [buildlog.md](buildlog.md) for the current experiment state.
 
 ## 1. The idea
 
@@ -200,9 +200,8 @@ Success is not merely compiling an APK once. Success is being able to maintain a
 
 ## 10. Immediate next action
 
-Check the SATA data and power connections while Kurobuild is powered off.
-Validate the worker after boot and resume the pinned ARM64 experiment using
-the original checkout and logs.
+Monitor the resumed pinned ARM64 experiment using the original checkout and
+logs. Keep the storage guard active while measuring longer workloads.
 The CPU has four physical cores and 16 GiB RAM. Bare reports OOM kills at that
 RAM size in its Docker environment, so treat this attempt as a measured
 experiment. Stay within the existing hardware and avoid paid resources.

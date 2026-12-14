@@ -51,3 +51,15 @@ the Linux SSD and the disconnected Windows/data drives. After the cable check,
 boot Kurobuild, confirm the SSD health and SSH services, and resume the same
 workspace under the new storage-error guard. A repeated link fault stops the
 stage. [Linux libATA error definitions](https://kernel.org/doc/html/v6.11/driver-api/libata.html)
+
+## Replacement cable check
+
+The owner replaced the SATA cable and booted Kurobuild. From 03:27 to 03:29
+UTC on 2026-12-14, a direct-I/O scratch file on ext4 completed four 8 GiB
+write/flush and read/hash-verification passes with four I/O workers. The test
+wrote and verified 32 GiB in 147.6 seconds and removed the scratch file.
+SMART UDMA CRC remained at 70, and SMART media counts remained 18 reallocated,
+18 pending, and 73 offline uncorrectable. The ext4 error counter was zero. The
+kernel journal recorded no new ATA, block I/O, or ext4 errors during the test.
+The guarded Chromium workflow resumed using the original workspace. The
+retained SMART media counts still matter for longer workloads.

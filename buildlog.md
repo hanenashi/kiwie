@@ -17,6 +17,9 @@ fault evidence were copied to Beechan under `~/kiwie-evidence/kurobuild-2026-12-
 | 03:05–03:06 | Kernel reported a SATA interface fault and queued-write bus errors, then reset the root SSD link. Stopped gclient at 565 seconds with exit 130. Checkout, logs and dependencies already received remain on disk. |
 | 03:07 | Started the extended SMART self-test. Updated the stage monitor to stop on SATA link or filesystem I/O faults when the kernel journal is readable. Verified the new guard against the real journal event. |
 | 03:17 | Extended SMART self-test completed without error. SMART media and CRC counts were unchanged. Beechan still reached Kurobuild by LAN SSH and Tailscale awaited approval. |
+| 03:21–03:25 | Verified LAN SSH, swap and daemons after boot. Collected prior and current kernel logs and SMART state. The preceding boot contained one SATA link fault with 11 failed queued writes. The current boot contained no matching events while idle, and ext4 reported zero errors. |
+| 03:27–03:29 | After the owner replaced the SATA cable, used a temporary ext4 file to write, flush, read and hash-verify 32 GiB over four direct-I/O passes in 147.6 seconds. Attribute 199 stayed at 70. No new kernel storage errors and zero ext4 errors. Removed the scratch file. Evidence is in the `cable-check` subdirectory on Beechan. |
+| 03:30 | Resumed the pinned dependency sync in `kiwie-build` using the existing checkout. Hooks and the two-job standalone APK build are queued behind successful sync. |
 
 The interrupted sync averaged 13.5% CPU across all logical CPUs. Sampled peak
 package temperature was 54 °C, minimum available RAM was 14.39 GiB and peak
@@ -37,8 +40,8 @@ measurements describe the dependency download. Compilation feasibility is still 
   kernel's OOM counter. It stops the stage and keeps outputs if a system OOM
   kill occurs, disk headroom drops below 35 GiB, or readable kernel logs
   report a SATA link or disk I/O error.
-- Dependency sync is paused for storage diagnostics. Reboot and tailnet
-  verification, hooks, GN generation, compilation, and APK handoff are pending.
+- Dependency sync has resumed after the cable check. Tailnet verification,
+  hooks, GN generation, compilation, and APK handoff are pending.
 
 ## Worker commands
 
