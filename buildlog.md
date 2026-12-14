@@ -24,6 +24,7 @@ fault evidence were copied to Beechan under `~/kiwie-evidence/kurobuild-2026-12-
 | 03:54 | Started the upstream `ensure_bootstrap` helper on the pinned tools checkout. The build script now initializes that Python wrapper when its marker is missing. Resumed from GN without repeating the sync or hooks. |
 | 03:55 | Python bootstrap completed and GN generated 69,519 targets. Siso could not find Dawn's pinned OpenGL registry XML. An audit of 178 pinned Git entries found two repositories with an initialized Git directory and no HEAD after the interrupted checkout. |
 | 03:56–03:57 | Fetched and checked out the exact DEPS revisions for ANGLE's VK-GL-CTS and Dawn's OpenGL-Registry. Re-audited all 178 pinned Git checkouts successfully. GN ran again successfully, and the guarded two-job `chrome_public_apk` build started in the same output directory. |
+| 04:24 | Siso reported 11,566 of 97,185 tasks complete (11.9%) after 27 min 01 sec. The two-job ARM64 build was still running. See the compilation snapshot below. |
 
 The interrupted sync averaged 13.5% CPU across all logical CPUs. Sampled peak
 package temperature was 54 °C, minimum available RAM was 14.39 GiB and peak
@@ -31,6 +32,20 @@ swap in use was 1.25 MiB. Free space changed from 412.21 to 395.09 GiB and the
 root partition recorded 18.08 GiB written. No OOM kills were observed. The
 storage link stopped the experiment before GN or compilation. These
 measurements describe the dependency download. Compilation feasibility is still open.
+
+## Compilation snapshot
+
+At 04:24:12 UTC on 2026-12-14, Siso reported 11,566 of 97,185 steps complete
+(11.9%). The total changed from 103,327 early in the run as Siso evaluated
+dependencies. Task percentage measures completed work items. Task durations
+vary, so the percentage alone gives no reliable wall-clock estimate.
+
+Across 163 samples since the 03:57:11 compilation start, the CPU package peaked
+at 81 °C and the SSD peaked at 40 °C. Available RAM stayed above 10.5 GiB and
+swap usage peaked at 0.5 MiB. Root filesystem free space went from 373.90 to
+371.72 GiB. SMART CRC stayed at 70, the ext4 error counter stayed at zero, and
+the kernel reported no new SATA, ext4, or OOM events. The APK build was still in
+progress at this snapshot.
 
 ## Baseline configuration
 

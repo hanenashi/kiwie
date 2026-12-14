@@ -1,7 +1,7 @@
 # KIWIE — Kiwi resurrection brainstorming
 
 Created: 2026-12-08  
-Status: baseline build feasibility. Kurobuild is provisioned and the pinned source is checked out. Android dependency sync resumed after a replacement SATA cable passed a verified read/write check. See [buildlog.md](buildlog.md) for the current experiment state.
+Status: the clean upstream Chromium 159.0.8154.58 ARM64 build is running on Kurobuild with two local jobs. Siso reported 11.9% complete at 04:24 UTC on December 14. See [buildlog.md](buildlog.md) for the measured snapshot and build details.
 
 ## 1. The idea
 
