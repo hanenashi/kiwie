@@ -20,6 +20,8 @@ fault evidence were copied to Beechan under `~/kiwie-evidence/kurobuild-2026-12-
 | 03:21–03:25 | Verified LAN SSH, swap and daemons after boot. Collected prior and current kernel logs and SMART state. The preceding boot contained one SATA link fault with 11 failed queued writes. The current boot contained no matching events while idle, and ext4 reported zero errors. |
 | 03:27–03:29 | After the owner replaced the SATA cable, used a temporary ext4 file to write, flush, read and hash-verify 32 GiB over four direct-I/O passes in 147.6 seconds. Attribute 199 stayed at 70. No new kernel storage errors and zero ext4 errors. Removed the scratch file. Evidence is in the `cable-check` subdirectory on Beechan. |
 | 03:30 | Resumed the pinned dependency sync in `kiwie-build` using the existing checkout. Hooks and the two-job standalone APK build are queued behind successful sync. |
+| 03:50–03:52 | Android dependency sync and the toolchain hooks both completed successfully. GN then exited with code 1 because the pinned depot_tools Python wrapper could not find `python3_bin_reldir.txt`. Running gclient with depot_tools auto-update disabled had skipped this bootstrap. |
+| 03:54 | Started the upstream `ensure_bootstrap` helper on the pinned tools checkout. The build script now initializes that Python wrapper when its marker is missing. Resumed from GN without repeating the sync or hooks. |
 
 The interrupted sync averaged 13.5% CPU across all logical CPUs. Sampled peak
 package temperature was 54 °C, minimum available RAM was 14.39 GiB and peak
@@ -40,8 +42,8 @@ measurements describe the dependency download. Compilation feasibility is still 
   kernel's OOM counter. It stops the stage and keeps outputs if a system OOM
   kill occurs, disk headroom drops below 35 GiB, or readable kernel logs
   report a SATA link or disk I/O error.
-- Dependency sync has resumed after the cable check. Tailnet verification,
-  hooks, GN generation, compilation, and APK handoff are pending.
+- Dependency sync and hooks are complete. GN generation, compilation,
+  APK handoff and tailnet verification are pending.
 
 ## Worker commands
 

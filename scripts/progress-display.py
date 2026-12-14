@@ -22,6 +22,7 @@ STAGES = (
     ("depot_tools-checkout", "depot_tools checkout"),
     ("sync", "Android dependency sync"),
     ("hooks", "Toolchain setup"),
+    ("bootstrap", "depot_tools Python bootstrap"),
     ("gn", "GN generation"),
     ("compile", "ARM64 APK compilation"),
 )

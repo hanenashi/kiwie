@@ -113,6 +113,10 @@ GCLIENT
         ;;
     build)
         verify_source
+        if [[ ! -s $workspace/depot_tools/python3_bin_reldir.txt ]]; then
+            monitored bootstrap "$workspace/depot_tools/ensure_bootstrap"
+        fi
+        "$workspace/depot_tools/python-bin/python3" --version
         cd "$src"
         mkdir -p "$out"
         if [[ ! -e $out/args.gn ]]; then
