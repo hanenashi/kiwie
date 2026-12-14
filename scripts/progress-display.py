@@ -416,7 +416,7 @@ def resource_guard_row(logs, started, active):
 def render(rows):
     size = shutil.get_terminal_size((100, 18))
     if size.lines < len(rows):
-        important = [row for row in rows if row[1].startswith(("HARDWARE", "Resources"))]
+        important = [row for row in rows if row[1].startswith(("HARDWARE", "Resources", "SHUTDOWN"))]
         rest = [row for row in rows if row not in important]
         rows = rest[:1] + important + rest[1:]
     screen = []
@@ -429,7 +429,7 @@ def render(rows):
 
 def show_status(workspace):
     logs = workspace / "logs"
-    poweroff_hint = "  |  Ctrl+b then S: shutdown" if socket.gethostname().split(".")[0] == "kurobuild" else ""
+    show_shutdown = socket.gethostname().split(".")[0] == "kurobuild"
     try:
         pipeline_start = stage_times((logs / "src-checkout.status").read_text())[0]
     except FileNotFoundError:
@@ -478,7 +478,7 @@ def show_status(workspace):
             end = finished or now
             stage_color = "green" if active or "exit=0 " in status else ("red" if "exit=" in status else "grey")
             rows = [
-                (None, f"KUROBUILD | KIWIE | Chromium Android ARM64    {now_text}{poweroff_hint}"),
+                (None, f"KUROBUILD | KIWIE | Chromium Android ARM64    {now_text}"),
                 (stage_color, f"Stage  {label}    {duration(end - started if started else None)}"
                               f"    Pipeline {duration(end - pipeline_start)}"),
                 ("grey" if cpu is None or reading.get("cpu_temperature_c") is None else None,
@@ -522,6 +522,8 @@ def show_status(workspace):
             rows.extend(health.rows(reading))
             if stage == "compile" and (guard := resource_guard_row(logs, started, active)):
                 rows.append(guard)
+            if show_shutdown:
+                rows.append(("yellow", "SHUTDOWN  Ctrl+b → S (Shift+s) → y → sudo password"))
             rows.append((None, "BUILD LOG  |  PgUp or mouse wheel: scroll  ·  q: live  ·  Ctrl+b then d: detach"))
             render(rows)
             time.sleep(REFRESH)
