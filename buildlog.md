@@ -25,6 +25,8 @@ fault evidence were copied to Beechan under `~/kiwie-evidence/kurobuild-2026-12-
 | 03:55 | Python bootstrap completed and GN generated 69,519 targets. Siso could not find Dawn's pinned OpenGL registry XML. An audit of 178 pinned Git entries found two repositories with an initialized Git directory and no HEAD after the interrupted checkout. |
 | 03:56–03:57 | Fetched and checked out the exact DEPS revisions for ANGLE's VK-GL-CTS and Dawn's OpenGL-Registry. Re-audited all 178 pinned Git checkouts successfully. GN ran again successfully, and the guarded two-job `chrome_public_apk` build started in the same output directory. |
 | 04:24 | Siso reported 11,566 of 97,185 tasks complete (11.9%) after 27 min 01 sec. The two-job ARM64 build was still running. See the compilation snapshot below. |
+| 08:36–08:37 | Confirmed Siso was running offline with `-local_jobs=2`. Sent one SIGINT to the Siso coordinator and waited for it to exit and release the worker lock. Siso reported 32,584 completed actions and zero failed actions before acknowledging the interrupt. Resumed with `KIWIE_JOBS=4` in the same output directory. |
+| 08:43 | Compared nearly five-minute samples before and after the job change. Verified incremental reuse and left the guarded build running with four jobs. |
 
 The interrupted sync averaged 13.5% CPU across all logical CPUs. Sampled peak
 package temperature was 54 °C, minimum available RAM was 14.39 GiB and peak
@@ -47,13 +49,47 @@ swap usage peaked at 0.5 MiB. Root filesystem free space went from 373.90 to
 the kernel reported no new SATA, ext4, or OOM events. The APK build was still in
 progress at this snapshot.
 
+## Two-job and four-job comparison
+
+The four-job restart used the same pinned source, target, compiler and
+optimization settings. The GN arguments file kept its SHA-256, and the
+existing `.ninja_log`, `.siso_deps` and `.siso_fs_state` were retained.
+Three previously finished objects kept their timestamps and hashes. The
+first 475 native outputs finished after the restart had no overlapping
+paths with the 17,844 unique native outputs marked complete before it.
+Siso starts a new invocation counter and recalculates the pending graph
+when it resumes.
+
+| Metric | Two jobs, 08:31:32–08:36:22 UTC | Four jobs, 08:38:33–08:43:24 UTC |
+| --- | ---: | ---: |
+| Sample duration | 290.2 s | 290.4 s |
+| CPU utilization, mean across logical CPUs | 26.0% | 89.0% |
+| All finished Siso actions per minute | 85.2 | 354.2 |
+| Native CC/CXX actions per minute | 85.0 | 70.9 |
+| Blink CC/CXX actions per minute | 46.9 | 47.5 |
+| Peak RAM used | 4.02 GiB | 6.47 GiB |
+| Minimum available RAM | 11.56 GiB | 9.10 GiB |
+| Peak swap used | 0.5 MiB | 0.5 MiB |
+| Peak CPU package temperature | 64 °C | 83 °C |
+| Peak SSD temperature | 40 °C | 40 °C |
+| Mean root-partition write throughput | 0.26 MiB/s | 1.95 MiB/s |
+| SSD free at end of window | 368.30 GiB | 367.84 GiB |
+
+The second window finished 1,365 Siso `ACTION` steps. The first window was
+almost entirely native compilation. The change in work mix limits the
+throughput comparison, and these samples do not establish a native build
+speedup. SMART CRC stayed at 70, the ext4 and OOM counters stayed at zero,
+and the post-restart kernel journal showed no new SATA, ext4, or OOM
+events. Four jobs remained active after the observation window.
+
 ## Baseline configuration
 
 - Worker workspace outside Git, with separate pinned source and tools. The
   current run uses `~/kiwie-worker/chromium-159` on native ext4.
 - Android ARM64 `chrome_public_apk` using `config/android-arm64.gn`, a local
   non-official build with debug symbols disabled. Initial setting is
-  `KIWIE_JOBS=2`, passed explicitly to both gclient and autoninja.
+  `KIWIE_JOBS=2`, passed explicitly to both gclient and autoninja. The
+  running compilation was resumed with `KIWIE_JOBS=4` after measurement.
 - The stage runner logs elapsed time, CPU counters and load, available RAM,
   swap use and paging, available disk, disk I/O counters, temperatures and the
   kernel's OOM counter. It stops the stage and keeps outputs if a system OOM
