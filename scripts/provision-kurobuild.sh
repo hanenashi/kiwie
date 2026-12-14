@@ -11,7 +11,7 @@ source /etc/os-release
 
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
 apt-get update
-apt-get -y --no-remove upgrade
+apt-get -y --no-remove dist-upgrade
 apt-get install -y ca-certificates curl dmidecode git gperf intel-microcode \
     lm-sensors pkgconf python3 smartmontools sysstat tmux
 

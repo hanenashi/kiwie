@@ -23,10 +23,10 @@ system drives. The Windows and data drives were disconnected for this setup.
 
 Initial SMART reported overall PASSED and 4,733 power-on hours. The drive also
 reported raw counts of 18 reallocated sectors, 18 pending sectors and 73
-offline uncorrectable sectors. Overall PASSED is a threshold result and can
-coexist with these media-error indicators. Keep the source and output
-replaceable, track the trend, and check the drive's error and self-test logs
-before committing to a long write-heavy build.
+offline uncorrectable sectors. The ATA error log showed zero errors and the
+short offline self-test completed without error. The short test covers a
+limited portion of the drive. Keep source and outputs replaceable and check
+for changes to the media-error counts during the experiment.
 
 Inventory sources include `lscpu`, DMI board identifiers, filtered
 `dmidecode -t memory`, `lspci`, `lsblk`, `df`, `swapon`, hwmon and

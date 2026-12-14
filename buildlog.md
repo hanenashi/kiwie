@@ -8,9 +8,11 @@ separately. Full output and resource samples stay outside Git.
 | Time | Result |
 | --- | --- |
 | 02:44–02:46 | Beechan verified a fresh SSH session using its existing key and the saved host key. Inventoried CPU, RAM, firmware-visible board, disks, swap, filesystem, kernel and temperatures. See [hardware.md](hardware.md). |
-| 02:47–02:50 | Ran the Kurobuild provisioning script through the owner's authorized terminal. Refreshed APT, installed outstanding eligible updates and worker tools, installed Tailscale, masked sleep targets, and configured approximately 20 GiB swap. Rechecked SSH from a separate connection after disabling password and keyboard-interactive authentication. A phased `fwupd` update remained listed and AppArmor requested a reboot. |
+| 02:47–02:50 | Ran the Kurobuild provisioning script through the owner's authorized terminal. Refreshed APT, installed outstanding eligible updates and worker tools, installed Tailscale 1.106.5, masked sleep targets, and configured approximately 20 GiB swap. Rechecked SSH from a separate connection after disabling password and keyboard-interactive authentication. APT initially held `fwupd` back because the update required a new dependency. AppArmor requested a reboot. |
 | 02:48–02:52 | Downloaded the primary tree in detached tmux using `git fetch --depth=1 --no-tags origin refs/tags/159.0.8154.58`. Checked out `dddaafb376caed960222ec039fe068737c3bb2db` and shallow-fetched depot_tools at `d0eecf0083822e749af55b64cdb0cd18e4c85520`. Bootstrap succeeded in 4 min 16 sec. The primary Git data occupied 1.5 GiB. |
 | 02:50 | Started Tailscale device enrollment. The operator-controlled terminal holds the one-time browser link. Collected SMART attributes. The SSD passed the overall threshold check and reported pending and uncorrectable sectors. |
+| 02:54–02:57 | Ran Chromium's `build/install-build-deps.sh --no-prompt --no-chromeos-fonts`. Ubuntu packages and locales installed successfully. The SMART short test completed without error, and the ATA error log reported zero errors. Rechecked the effective SSH configuration. |
+| 02:57–02:58 | Started guarded Android dependency sync in the detached `kiwie-build` session, with hooks queued after a successful sync. Completed `apt-get --no-remove dist-upgrade` for `fwupd` and its new library. |
 
 ## Baseline configuration
 
@@ -23,8 +25,8 @@ separately. Full output and resource samples stay outside Git.
   swap use and paging, available disk, disk I/O counters, temperatures and the
   kernel's OOM counter. It stops the stage and keeps outputs if a system OOM
   kill occurs or disk headroom drops below 35 GiB.
-- Dependency sync, hooks, GN validation, compilation duration, final APK size,
-  transfer and installation measurements are pending.
+- Dependency sync is running. Hooks, GN validation, compilation duration, final
+  APK size, transfer and installation measurements are pending.
 
 ## Worker commands
 

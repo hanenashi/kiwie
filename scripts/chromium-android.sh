@@ -26,7 +26,7 @@ cd "$workspace"
 src="$workspace/src"
 out=out/KiwieBaseline
 export PATH="$PATH:$workspace/depot_tools"
-export DEPOT_TOOLS_UPDATE=0 DEPOT_TOOLS_METRICS=0
+export DEPOT_TOOLS_UPDATE=0 DEPOT_TOOLS_METRICS=0 PYTHONUNBUFFERED=1
 export NINJA_STATUS='[%f/%t, %es] '
 jobs=${KIWIE_JOBS:-2}
 [[ $jobs =~ ^[1-9][0-9]*$ ]] || usage
