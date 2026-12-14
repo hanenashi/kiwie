@@ -22,6 +22,8 @@ fault evidence were copied to Beechan under `~/kiwie-evidence/kurobuild-2026-12-
 | 03:30 | Resumed the pinned dependency sync in `kiwie-build` using the existing checkout. Hooks and the two-job standalone APK build are queued behind successful sync. |
 | 03:50–03:52 | Android dependency sync and the toolchain hooks both completed successfully. GN then exited with code 1 because the pinned depot_tools Python wrapper could not find `python3_bin_reldir.txt`. Running gclient with depot_tools auto-update disabled had skipped this bootstrap. |
 | 03:54 | Started the upstream `ensure_bootstrap` helper on the pinned tools checkout. The build script now initializes that Python wrapper when its marker is missing. Resumed from GN without repeating the sync or hooks. |
+| 03:55 | Python bootstrap completed and GN generated 69,519 targets. Siso could not find Dawn's pinned OpenGL registry XML. An audit of 178 pinned Git entries found two repositories with an initialized Git directory and no HEAD after the interrupted checkout. |
+| 03:56–03:57 | Fetched and checked out the exact DEPS revisions for ANGLE's VK-GL-CTS and Dawn's OpenGL-Registry. Re-audited all 178 pinned Git checkouts successfully. GN ran again successfully, and the guarded two-job `chrome_public_apk` build started in the same output directory. |
 
 The interrupted sync averaged 13.5% CPU across all logical CPUs. Sampled peak
 package temperature was 54 °C, minimum available RAM was 14.39 GiB and peak
@@ -42,8 +44,8 @@ measurements describe the dependency download. Compilation feasibility is still 
   kernel's OOM counter. It stops the stage and keeps outputs if a system OOM
   kill occurs, disk headroom drops below 35 GiB, or readable kernel logs
   report a SATA link or disk I/O error.
-- Dependency sync and hooks are complete. GN generation, compilation,
-  APK handoff and tailnet verification are pending.
+- Dependency sync, hooks and GN generation are complete. Compilation is
+  running. APK handoff and tailnet verification are pending.
 
 ## Worker commands
 
