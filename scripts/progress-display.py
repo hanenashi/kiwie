@@ -68,7 +68,7 @@ def resource_line(workspace, stage):
     return f"RAM {ram:.1f}/{memory['MemTotal']:.1f} GiB | Swap {swap:.1f} GiB | Disk free {free:.0f} GiB{write}"
 
 
-def activity_line():
+def activity_line(status):
     commands = subprocess.check_output(
         ["ps", "-u", str(os.getuid()), "-o", "comm="], text=True,
     ).split()
@@ -78,7 +78,11 @@ def activity_line():
         if item.startswith(("git-remote-", "clang", "ninja", "siso", "cipd", "java", "ld.lld"))
     )
     items = [f"{label} ×{count}" for label, count in counts.items()]
-    return "Workers  " + (" | ".join(items) if items else "Awaiting an active tool")
+    if status.startswith("running since "):
+        start = datetime.fromisoformat(status.removeprefix("running since "))
+        minutes, seconds = divmod(int((datetime.now(timezone.utc) - start).total_seconds()), 60)
+        items.insert(0, f"Stage elapsed {minutes}m {seconds:02d}s")
+    return " | ".join(items)
 
 
 def show_status(workspace):
@@ -91,7 +95,7 @@ def show_status(workspace):
         print(f"Stage  {label}")
         print(status)
         print(resource_line(workspace, stage))
-        print(activity_line())
+        print(activity_line(status))
         print(f"System load (1 min) {Path('/proc/loadavg').read_text().split()[0]}")
         print()
         print("PgUp or mouse wheel: scroll log | q: return to live | Ctrl+b then d: detach")

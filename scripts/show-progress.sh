@@ -22,5 +22,6 @@ if ! "${tmux_view[@]}" has-session -t "=$session" 2>/dev/null; then
     "${tmux_view[@]}" split-window -v -b -l 10 -t "$session:0.0" \
         "$viewer" "$script_dir/progress-display.py" dashboard "$workspace"
     "${tmux_view[@]}" select-pane -t "$session:0.1"
+    "${tmux_view[@]}" set-hook -g client-attached "resize-pane -t $session:0.0 -y 9"
 fi
 exec "${tmux_view[@]}" attach-session -t "=$session"
