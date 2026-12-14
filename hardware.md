@@ -31,3 +31,23 @@ for changes to the media-error counts during the experiment.
 Inventory sources include `lscpu`, DMI board identifiers, filtered
 `dmidecode -t memory`, `lspci`, `lsblk`, `df`, `swapon`, hwmon and
 filtered `smartctl -a`. Hardware serials and network addresses are omitted.
+
+## SATA fault under workload
+
+On 2026-12-14 at 03:05:31 UTC the kernel reported a fatal SATA interface error
+while the dependency sync was writing to the root SSD. Several queued writes
+reported ATA bus errors. The driver reset the link and renegotiated 6.0 Gb/s.
+After the event SMART still showed 18 reallocated, 18 pending, and 73 offline
+uncorrectable sectors. Attribute 199 reported 70 lifetime UDMA CRC errors.
+The SATA PHY log reported three commands failed due to interface CRC and seven
+COMRESET events. The counts are cumulative. At 03:17 UTC the extended offline test completed
+without error, and the measured SMART attributes were unchanged. The extended
+test checks the drive internally. The error occurred on the SATA link during
+host writes.
+
+Stop sustained builds until the owner can check the existing SATA data cable,
+power connection and motherboard port with the machine powered off. Preserve
+the Linux SSD and the disconnected Windows/data drives. After the cable check,
+boot Kurobuild, confirm the SSD health and SSH services, and resume the same
+workspace under the new storage-error guard. A repeated link fault stops the
+stage. [Linux libATA error definitions](https://kernel.org/doc/html/v6.11/driver-api/libata.html)

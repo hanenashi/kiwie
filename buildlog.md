@@ -1,7 +1,8 @@
 # KIWIE baseline build log
 
 Times use UTC. This log records verified observations and intended next stages
-separately. Full output and resource samples stay outside Git.
+separately. Full output and resource samples stay outside Git. This run's sync and SATA
+fault evidence were copied to Beechan under `~/kiwie-evidence/kurobuild-2026-12-14`.
 
 ## 2026-12-14
 
@@ -13,6 +14,16 @@ separately. Full output and resource samples stay outside Git.
 | 02:50 | Started Tailscale device enrollment. The operator-controlled terminal holds the one-time browser link. Collected SMART attributes. The SSD passed the overall threshold check and reported pending and uncorrectable sectors. |
 | 02:54–02:57 | Ran Chromium's `build/install-build-deps.sh --no-prompt --no-chromeos-fonts`. Ubuntu packages and locales installed successfully. The SMART short test completed without error, and the ATA error log reported zero errors. Rechecked the effective SSH configuration. |
 | 02:57–02:58 | Started guarded Android dependency sync in the detached `kiwie-build` session, with hooks queued after a successful sync. Completed `apt-get --no-remove dist-upgrade` for `fwupd` and its new library. |
+| 03:05–03:06 | Kernel reported a SATA interface fault and queued-write bus errors, then reset the root SSD link. Stopped gclient at 565 seconds with exit 130. Checkout, logs and dependencies already received remain on disk. |
+| 03:07 | Started the extended SMART self-test. Updated the stage monitor to stop on SATA link or filesystem I/O faults when the kernel journal is readable. Verified the new guard against the real journal event. |
+| 03:17 | Extended SMART self-test completed without error. SMART media and CRC counts were unchanged. Beechan still reached Kurobuild by LAN SSH and Tailscale awaited approval. |
+
+The interrupted sync averaged 13.5% CPU across all logical CPUs. Sampled peak
+package temperature was 54 °C, minimum available RAM was 14.39 GiB and peak
+swap in use was 1.25 MiB. Free space changed from 412.21 to 395.09 GiB and the
+root partition recorded 18.08 GiB written. No OOM kills were observed. The
+storage link stopped the experiment before GN or compilation. These
+measurements describe the dependency download. Compilation feasibility is still open.
 
 ## Baseline configuration
 
@@ -24,9 +35,10 @@ separately. Full output and resource samples stay outside Git.
 - The stage runner logs elapsed time, CPU counters and load, available RAM,
   swap use and paging, available disk, disk I/O counters, temperatures and the
   kernel's OOM counter. It stops the stage and keeps outputs if a system OOM
-  kill occurs or disk headroom drops below 35 GiB.
-- Dependency sync is running. Hooks, GN validation, compilation duration, final
-  APK size, transfer and installation measurements are pending.
+  kill occurs, disk headroom drops below 35 GiB, or readable kernel logs
+  report a SATA link or disk I/O error.
+- Dependency sync is paused for storage diagnostics. Reboot and tailnet
+  verification, hooks, GN generation, compilation, and APK handoff are pending.
 
 ## Worker commands
 
@@ -49,8 +61,7 @@ unprivileged build can run in a detached tmux session:
 tmux new-session -d -s kiwie-build './scripts/chromium-android.sh build "$HOME/kiwie-worker/chromium-159"'
 ```
 
-Keep
-`$workspace/logs`, `src/out/KiwieBaseline` and the primary
+Keep `$workspace/logs`, `src/out/KiwieBaseline` and the primary
 `source-bootstrap.log` for this initial run. Use the existing workspace for
 incremental retries.
 

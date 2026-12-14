@@ -1,7 +1,7 @@
 # KIWIE — Kiwi resurrection brainstorming
 
 Created: 2026-12-08  
-Status: baseline build feasibility. Kurobuild is provisioned and the upstream source checkout has started. See [buildlog.md](buildlog.md) for the current experiment state.
+Status: baseline build feasibility. Kurobuild is provisioned and the pinned source is checked out. Android dependency sync is paused after a SATA link error. See [buildlog.md](buildlog.md) for the current experiment state.
 
 ## 1. The idea
 
@@ -55,13 +55,13 @@ compilation. See [hardware.md](hardware.md) for measured capacity and SMART data
 Initial root capacity is about 468 GiB from ext4 and 437 GiB was available before
 provisioning. Approximately 20 GiB of active swap is configured. Beechan owns
 the orchestration, SSH access, build monitoring, and eventual Pixel QA.
-Kurobuild keeps its own SSH host key and Tailscale device identity. Only one
-OS runs on the machine at a time.
+Kurobuild has its own SSH host key and awaits Tailscale enrollment under a
+separate identity. Only one OS runs on the machine at a time.
 
 Use native ext4 for the shallow checkout and output. Check actual disk usage
 and SMART data before increasing the workload. Initial parallelism is two
-local jobs. The build runner records resource samples and stops on an OOM kill
-or when free space drops below 35 GiB.
+local jobs. The build runner records resource samples and stops if it observes
+an OOM kill, less than 35 GiB free, or a storage I/O fault in the kernel journal.
 
 ## 4. Build feasibility first
 
@@ -200,8 +200,9 @@ Success is not merely compiling an APK once. Success is being able to maintain a
 
 ## 10. Immediate next action
 
-Continue the pinned standalone ARM64 upstream build experiment. Validate the
-worker after reboot and keep the original checkout and logs for resuming.
+Check the SATA data and power connections while Kurobuild is powered off.
+Validate the worker after boot and resume the pinned ARM64 experiment using
+the original checkout and logs.
 The CPU has four physical cores and 16 GiB RAM. Bare reports OOM kills at that
 RAM size in its Docker environment, so treat this attempt as a measured
 experiment. Stay within the existing hardware and avoid paid resources.

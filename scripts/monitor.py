@@ -15,6 +15,7 @@ import time
 GIB = 1024**3
 SAMPLE_SECONDS = 10
 DISK_FLOOR = 35 * GIB
+STORAGE_ERROR = r"ata[0-9]+(\.[0-9]+)?:.*(interface fatal error|hard resetting link)|I/O error.*dev |EXT4-fs error"
 
 
 def timestamp():
@@ -61,6 +62,17 @@ def sample(workspace):
     }
 
 
+def storage_error(since):
+    if not shutil.which("journalctl"):
+        return ""
+    result = subprocess.run(
+        ["journalctl", "-k", "-b", "--no-pager", "-q", f"--since=@{since}",
+         "--grep", STORAGE_ERROR, "-n", "1", "-o", "cat"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=False,
+    )
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
 def terminate_group(child):
     try:
         os.killpg(child.pid, signal.SIGTERM)
@@ -81,11 +93,14 @@ def run(workspace, stage, command):
     stage_log = logs / f"{stage}.log"
     status_path = logs / f"{stage}.status"
     started = time.monotonic()
+    journal_start = int(time.time())
     initial = sample(workspace)
-    if initial["disk_free_bytes"] < DISK_FLOOR:
-        sys.exit(f"Only {initial['disk_free_bytes'] // GIB} GiB free. Stage paused.")
-    if stage == "src-fetch" and initial["disk_free_bytes"] < 100 * GIB:
-        sys.exit("Start with at least 100 GiB free for Chromium.")
+    minimum_free = 100 * GIB if stage == "src-fetch" else DISK_FLOOR
+    if initial["disk_free_bytes"] < minimum_free:
+        report = f"{timestamp()} exit=1 (requires {minimum_free // GIB} GiB free before starting)"
+        status_path.write_text(report + "\n")
+        print(report, file=sys.stderr)
+        return 1
     with stage_log.open("a") as log, (logs / f"{stage}.metrics.jsonl").open("a") as metrics:
         print(f"[{timestamp()}] {shlex.join(command)}", file=log, flush=True)
         print(f"Logs: {stage_log}", flush=True)
@@ -93,6 +108,7 @@ def run(workspace, stage, command):
         status_path.write_text(f"running since {timestamp()}\n")
         reason = ""
         code = 1
+        result = None
         try:
             while True:
                 now = sample(workspace)
@@ -100,18 +116,18 @@ def run(workspace, stage, command):
                 if now["disk_free_bytes"] < DISK_FLOOR:
                     reason = "free disk dropped below 35 GiB"
                     break
+                if error := storage_error(journal_start):
+                    print(f"Kernel storage event: {error}", file=log, flush=True)
+                    reason = "kernel reported a storage I/O or SATA link error"
+                    break
                 if now["oom_kills"] > initial["oom_kills"]:
                     reason = "system OOM kill detected"
                     break
-                try:
-                    result = child.wait(timeout=SAMPLE_SECONDS)
-                    final_sample = sample(workspace)
-                    print(json.dumps(final_sample), file=metrics, flush=True)
-                    if final_sample["oom_kills"] > initial["oom_kills"]:
-                        reason = "system OOM kill detected"
-                        break
+                if result is not None:
                     code = result if result >= 0 else 128 - result
                     break
+                try:
+                    result = child.wait(timeout=SAMPLE_SECONDS)
                 except subprocess.TimeoutExpired:
                     continue
         except KeyboardInterrupt:

@@ -30,8 +30,10 @@ reports repeated OOM kills with 16 GB. It estimates about 50 GB for the checkout
 and hours to build. That data comes from an official, patched Desktop Android
 build in an Ubuntu 22.04 container, with Rosetta on Apple Silicon. Use it to
 plan for memory pressure on Kurobuild's native 16 GiB host. No comparable
-measured peak memory is published in that recipe. Bare uses ARM64 and
-symbol level zero for Chromium, Blink and V8. The baseline uses Chromium's
+measured peak memory is published in that recipe. Bare recorded a 6 h 15 min clean build in its own environment.
+[Bare reproducibility notes](https://github.com/BareBrowser/bare-browser/blob/main/docs/reproducibility.md)
+
+Bare uses ARM64 and symbol level zero for Chromium, Blink and V8. The baseline uses Chromium's
 own defaults for subcomponent symbol flags.
 [Bare source build guide](https://github.com/BareBrowser/bare-browser/blob/main/docs/build-from-source.md)
 
