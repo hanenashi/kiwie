@@ -30,6 +30,9 @@ fault evidence were copied to Beechan under `~/kiwie-evidence/kurobuild-2026-12-
 | 09:08–09:09 | Captured a native-heavy four-job baseline, sent one SIGINT to Siso, and waited for the worker lock to release. Siso reported 4,250 actions completed in that invocation and zero failed actions. Resumed offline at six local jobs using the same workspace, configuration and target. |
 | 09:18 | Compared native-heavy windows after excluding startup work. Six jobs produced 45.3 native actions/min versus 32.7 immediately before the restart. Retained six jobs after checking temperatures, RAM, swap and storage health. |
 | 09:24 | Attached the graceful resource guard to the active six-job Siso invocation. Verified the existing build process and start time, then confirmed the guard was armed on the console. |
+| 12:38–12:39 | The clean upstream ARM64 build exited successfully. Siso reported 26,445 steps in its final six-job invocation. Beechan retrieved the 517,026,219-byte APK and verified its SHA-256. |
+| 12:59–13:05 | With owner approval, installed the baseline on Teneichan after verifying its signature and confirming its package was absent. Verified CDP identity and foreground rendering of a local fixture, classic Okoun and Kapybara. |
+| 13:00–13:04 | Ran the label-only patch in the retained output tree with six local jobs. The incremental build completed 150 actions in 260 seconds and produced the KIWIE-labeled APK. |
 
 The interrupted sync averaged 13.5% CPU across all logical CPUs. Sampled peak
 package temperature was 54 °C, minimum available RAM was 14.39 GiB and peak
@@ -37,6 +40,69 @@ swap in use was 1.25 MiB. Free space changed from 412.21 to 395.09 GiB and the
 root partition recorded 18.08 GiB written. No OOM kills were observed. The
 storage link stopped the experiment before GN or compilation. These
 measurements describe the dependency download. Compilation feasibility is still open.
+
+## Successful baseline and name-only rebuild
+
+The clean upstream `chrome_public_apk` target exited 0 at 12:38:41
+UTC. The preserved source is Chromium 159.0.8154.58 at
+`dddaafb376caed960222ec039fe068737c3bb2db`. The output directory, compiled
+objects, `.ninja_log` and Siso state remain on Kurobuild. Beechan holds
+separately named verified copies of the two APKs outside Git.
+
+| APK | Label | Size in bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| Upstream baseline | Chromium | 517,026,219 | `de0cd0146e75875e4b3f0c74afdae6386e4c9eefc3a08e1468d17ce5b0831369` |
+| Patch 0001 | KIWIE | 517,026,215 | `84be80a0ed7cd05ea6bf6c876a0c16fafe01aa6583ed431e633fe4af93dc3afb` |
+
+Both APKs declare `org.chromium.chrome`, version name `159.0.8154.58`,
+version code `815405804`, and only `arm64-v8a` native libraries. The pinned
+SDK's `apksigner` verified APK Signature Scheme v2 with one RSA-2048 signer
+and the same certificate SHA-256
+`32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0`.
+This is the upstream development signing configuration. The APKs share the
+same Android install slot. The baseline remains installed on Teneichan.
+
+### Baseline measurements
+
+The three useful compile invocations accumulated **8 h 40 min 49 sec**
+of monitor elapsed time across **8 h 41 min 30 sec** wall time. Sync, hooks,
+GN and the earlier six-second scheduling failure are excluded.
+
+| Invocation | Active time | Outcome |
+| --- | ---: | --- |
+| Two jobs | 4 h 39 min 29 sec | 32,584 Siso completions before the planned SIGINT, zero failed actions |
+| Four jobs | 31 min 40 sec | 4,250 Siso completions before the planned SIGINT, zero failed actions |
+| Six jobs | 3 h 29 min 40 sec | 26,445 Siso steps, exit 0 |
+
+From 3,126 compile samples, peak CPU package temperature was 84 °C, peak
+SSD temperature was 40 °C, and peak RAM use was 10.79 GiB. Available RAM
+never fell below 4.78 GiB, and swap peaked at 249.5 MiB. Root filesystem
+free space fell from 373.90 to 363.08 GiB, with about 11.13 GiB read and
+17.04 GiB written at the partition during the compile window. The retained
+output tree was about 11 GiB after the incremental experiment.
+
+The post-baseline SMART snapshot showed 18 reallocated, 18 pending and
+73 offline uncorrectable sectors, unchanged since the cable check. UDMA
+CRC stayed at 70 and the ATA error log count was zero. The ext4 and OOM
+counters stayed at zero, and the post-replacement kernel journal showed no
+new matching SATA or filesystem errors.
+
+### Result of patch 0001
+
+The only source edit was the Android `app_name` string. The six-job
+incremental run took **4 min 20 sec** by the monitor and **4 min 19.25 sec**
+in Siso. Its completion log contained **149 ACTION steps and one COPY**.
+These covered resources, Java/DEX, lint and packaging, with zero native
+compile or link commands. All eight native libraries had identical
+SHA-256 hashes across the two APKs, including `libchrome.so`. A SHA-256
+comparison of all 4,260 APK ZIP entries found one changed entry,
+`resources.arsc`. The GN arguments kept their original checksum and the
+package and signer remained identical. [Patch provenance](patches/README.md)
+
+The label rebuild peaked at 8.94 GiB RAM used, 35 MiB swap, 73 °C CPU
+package and 40 °C SSD. Root free space was about 362.58 GiB at both ends
+of the measurement window. CRC, ext4 errors and OOM counts stayed at
+70, zero and zero.
 
 ## Compilation snapshot
 
@@ -121,15 +187,15 @@ The build continued at six jobs. [Linux coretemp documentation](https://www.kern
 - Android ARM64 `chrome_public_apk` using `config/android-arm64.gn`, a local
   non-official build with debug symbols disabled. Initial setting is
   `KIWIE_JOBS=2`, passed explicitly to both gclient and autoninja. The
-  running compilation was measured at four and then six jobs. The active
-  invocation uses `KIWIE_JOBS=6`.
+  successful baseline used incremental restarts at four and then six
+  jobs. The name-only rebuild used `KIWIE_JOBS=6`.
 - The stage runner logs elapsed time, CPU counters and load, available RAM,
   swap use and paging, available disk, disk I/O counters, temperatures and the
   kernel's OOM counter. It stops the stage and keeps outputs if a system OOM
   kill occurs, disk headroom drops below 35 GiB, or readable kernel logs
   report a SATA link or disk I/O error.
-- Dependency sync, hooks and GN generation are complete. Compilation is
-  running. APK handoff and tailnet verification are pending.
+- Both APKs were built and verified. The baseline is installed on
+  Teneichan. Kurobuild tailnet enrollment remains a separate setup item.
 
 ## Worker commands
 
@@ -235,13 +301,19 @@ python3 ~/kiwie-worker/recipe/scripts/monitor.py watch-resources ~/kiwie-worker/
 
 Only one watcher can attach per workspace. It needs no sudo access.
 
-## Pixel handoff
+## Teneichan baseline QA
 
-After a successful build, retrieve `src/out/KiwieBaseline/apks/ChromePublic.apk`
-by SCP to Beechan and compare its SHA-256. Inspect it with the pinned Android
-SDK tools for application ID, signing and native ABI. The expected upstream
-application ID is `org.chromium.chrome`. Connect via Overture's `teneadb` and
-check the device's ABI and whether the exact package is already installed
-using `pm path org.chromium.chrome`. Preserve any existing package and its
-data if there is a collision. The upstream development APK is for local
-testing. [Overture Android ADB workflow](https://github.com/hanenashi/overture/blob/main/teneichan_wireless_adb.md)
+Overture's `teneadb` reached the ARM64 Pixel. Before installation,
+`org.chromium.chrome` was absent. After installation it coexisted with
+Google Chrome, Kiwi and Firefox. The first cold start reached Chromium's
+first-run activity in 444 ms according to `adb am start -W`.
+
+A dedicated localhost ADB forward targeted the baseline's process-specific
+CDP socket. `/json/version` confirmed `Android-Package: org.chromium.chrome`,
+`Chrome/159.0.8154.58` and protocol 1.3. The test used a separate tab and
+closed it after the run. A synthetic render probe passed. In foreground
+mode the public pages on `https://www.okoun.cz/` and
+`https://kapybara.okoun.cz/` both returned HTTP 200 and rendered. An initial
+navigation attempt timed out after the browser went into the background.
+Account-authenticated flows and posting remain outside this baseline smoke
+test. [Overture Android ADB workflow](https://github.com/hanenashi/overture/blob/main/teneichan_wireless_adb.md)

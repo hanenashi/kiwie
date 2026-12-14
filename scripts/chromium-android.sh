@@ -6,7 +6,7 @@ repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 source "$repo_dir/config/chromium-baseline.env"
 
 usage() {
-    echo 'Usage: chromium-android.sh {source|host-deps|hooks|build|status} WORKSPACE' >&2
+    echo 'Usage: chromium-android.sh {source|host-deps|hooks|build|build-kiwie-label|status} WORKSPACE' >&2
     exit 2
 }
 
@@ -111,8 +111,20 @@ GCLIENT
         cd "$src"
         monitored hooks gclient runhooks
         ;;
-    build)
-        verify_source
+    build|build-kiwie-label)
+        if [[ $stage == build-kiwie-label ]]; then
+            [[ $(git -C "$src" rev-parse HEAD) == "$CHROMIUM_REV" ]]
+            [[ -s $src/$out/build.ninja ]]
+            cmp -- "$repo_dir/config/android-arm64.gn" "$src/$out/args.gn"
+            patch="$repo_dir/patches/0001-android-display-name-kiwie.patch"
+            if git -C "$src" diff --quiet HEAD --; then
+                git -C "$src" apply --check "$patch"
+                git -C "$src" apply "$patch"
+            fi
+            git -C "$src" diff --no-ext-diff --full-index --binary HEAD -- | cmp - "$patch"
+        else
+            verify_source
+        fi
         if [[ ! -s $workspace/depot_tools/python3_bin_reldir.txt ]]; then
             monitored bootstrap "$workspace/depot_tools/ensure_bootstrap"
         fi
@@ -123,7 +135,9 @@ GCLIENT
             cp -- "$repo_dir/config/android-arm64.gn" "$out/args.gn"
         fi
         cmp -- "$repo_dir/config/android-arm64.gn" "$out/args.gn"
-        monitored gn gn gen "$out" --fail-on-unused-args
+        if [[ $stage == build ]]; then
+            monitored gn gn gen "$out" --fail-on-unused-args
+        fi
         monitored compile autoninja -C "$out" -j "$jobs" chrome_public_apk
         apk="$out/apks/ChromePublic.apk"
         stat -c '%s bytes %n' "$apk"
