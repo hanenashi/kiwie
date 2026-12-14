@@ -6,7 +6,7 @@ repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 source "$repo_dir/config/chromium-baseline.env"
 
 usage() {
-    echo 'Usage: chromium-android.sh {source|host-deps|hooks|build|build-kiwie-label|build-kiwie-opule|status} WORKSPACE' >&2
+    echo 'Usage: chromium-android.sh {source|host-deps|hooks|build|build-kiwie-label|build-kiwie-opule|build-kiwie-icon|status} WORKSPACE' >&2
     exit 2
 }
 
@@ -41,6 +41,14 @@ verify_source() {
         echo 'Tracked Chromium source changes detected. Preserve the checkout and investigate.' >&2
         exit 1
     fi
+}
+
+matches_patches() {
+    # The patches touch distinct paths. Compare in patch order so that a later
+    # patch can modify an earlier alphabetic path without changing this check.
+    git -C "$src" diff --no-ext-diff --full-index --binary \
+        -O<(sed -n 's|^diff --git a/\([^ ]*\) b/.*|\1|p' "$@") HEAD -- |
+        cmp -s - <(cat -- "$@")
 }
 
 checkout() {
@@ -111,7 +119,7 @@ GCLIENT
         cd "$src"
         monitored hooks gclient runhooks
         ;;
-    build|build-kiwie-label|build-kiwie-opule)
+    build|build-kiwie-label|build-kiwie-opule|build-kiwie-icon)
         if [[ $stage == build ]]; then
             verify_source
         else
@@ -120,19 +128,32 @@ GCLIENT
             cmp -- "$repo_dir/config/android-arm64.gn" "$src/$out/args.gn"
             label_patch="$repo_dir/patches/0001-android-display-name-kiwie.patch"
             opule_patch="$repo_dir/patches/0002-android-bundle-opule-gallery-preview.patch"
+            icon_patch="$repo_dir/patches/0003-android-kiwie-launcher-icon.patch"
+            patches=("$label_patch")
             if git -C "$src" diff --quiet HEAD --; then
                 git -C "$src" apply "$label_patch"
             fi
-            if [[ $stage == build-kiwie-opule ]]; then
-                if git -C "$src" diff --no-ext-diff --full-index --binary HEAD -- | cmp -s - "$label_patch"; then
+            if [[ $stage != build-kiwie-label ]]; then
+                if matches_patches "${patches[@]}"; then
                     git -C "$src" apply "$opule_patch"
                     git -C "$src" add -N -- chrome/renderer/resources/kiwie_opule.{js,css}
                 fi
-                git -C "$src" diff --no-ext-diff --full-index --binary HEAD -- |
-                    cmp - <(cat "$label_patch" "$opule_patch")
-            else
-                git -C "$src" diff --no-ext-diff --full-index --binary HEAD -- | cmp - "$label_patch"
+                patches+=("$opule_patch")
             fi
+            if [[ $stage == build-kiwie-icon ]]; then
+                if matches_patches "${patches[@]}"; then
+                    git -C "$src" apply "$icon_patch"
+                    git -C "$src" add -N -- \
+                        chrome/android/java/res_base/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/kiwie_launcher_foreground.png \
+                        chrome/android/java/res_base/mipmap-nodpi/kiwie_launcher_monochrome.png \
+                        chrome/android/java/res_base/values/kiwie_launcher_colors.xml
+                fi
+                patches+=("$icon_patch")
+            fi
+            matches_patches "${patches[@]}" || {
+                echo 'Chromium source differs from the expected patches for this stage.' >&2
+                exit 1
+            }
         fi
         if [[ ! -s $workspace/depot_tools/python3_bin_reldir.txt ]]; then
             monitored bootstrap "$workspace/depot_tools/ensure_bootstrap"

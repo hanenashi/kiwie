@@ -354,5 +354,39 @@ The APK uses package `org.chromium.chrome` and the same development signer
 as the baseline. Its SHA-256 is
 `a5e6c80ee02a8796955c14e26635812c0aa9da05538d9ff08c4513d6a19cdc28`.
 The baseline, label-only and OPULE APKs occupy separate artifact paths on
-Beechan. The OPULE APK would update the baseline package on Teneichan, so
-its on-device and signed-in gallery test is pending owner approval.
+Beechan. At 13:28 UTC, with owner approval, the signed OPULE APK updated
+the baseline in place on Teneichan. The installed APK matched the build
+digest, and Android launched its tabbed activity in 465 ms. The owner
+then confirmed the preview worked and shared screenshots showing the
+signed-in gallery and an opened image in the preview dialog.
+
+## KIWIE launcher icon
+
+The owner's transparent 1254 × 1254 PNG supplied the KIWIE launcher
+artwork. Patch 0003 adds optimized color resources from mdpi through
+xxxhdpi, a monochrome layer for themed launches, and references from both
+manifest launcher drawables. The build started at 13:36 UTC with six jobs
+in the retained output directory and the same Chromium revision, GN
+arguments and APK target. [Icon patch](patches/0003-android-kiwie-launcher-icon.patch)
+
+The first resource link failed after 38 seconds because AAPT2 requires
+a resource reference for the adaptive background and the final APK's
+resource filter omitted the monochrome PNG from its drawable bucket.
+Moved the navy color into a named resource and the monochrome layer into
+`mipmap-nodpi`. The retry started at 13:38 UTC in the same build tree.
+
+That retry linked the resources and packaged an APK. After 802 actions,
+Chrome's lint target reported three `UnusedResources` warnings for the
+layers reached through the adaptive drawable XML. Added resource-specific
+lint exceptions for the background, color foreground and monochrome
+layer. Resumed the existing build to verify the final target with lint
+enabled.
+
+The final lint-only retry succeeded at 13:47:56 UTC, reusing the signed APK
+from the preceding run. The packaged normal and round icons resolve to the
+same three layers. The five color bitmaps and the themed bitmap match the
+prepared artwork. The 517,100,811-byte ARM64 APK was copied to Beechan and
+verified against the worker hash and the baseline signer. SHA-256 is
+`fe4c8dbe6a4a6585d9658e00216d5660fed19fcd912e127807afef71f4aa1e44`.
+Peak CPU and SSD samples were 81 °C and 40 °C. SMART CRC stayed at 70,
+with no new SATA, filesystem or OOM events observed.
