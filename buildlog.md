@@ -77,11 +77,42 @@ while the build continues in its own tmux session:
 "$HOME/kiwie-worker/recipe/scripts/show-progress.sh" "$HOME/kiwie-worker/chromium-159"
 ```
 
-The top pane shows live stage, disk, memory and activity. The lower pane
-follows the current stage log. Use PgUp or the mouse wheel to browse the log,
-`q` to return to the live view, and `Ctrl+b` then `d` to detach. If the view
-was opened in a separate virtual console, use Alt+F1 to return to tty1.
-This viewer requires no privileges after its terminal is available.
+The upper pane samples Linux counters every three seconds. It displays host
+CPU usage and package temperature, RAM and swap, SSD temperature and space,
+disk I/O, physical network rates, load and uptime. Network totals include
+all traffic on the sampled interfaces. A stage monitor started before this
+feature lacks a start counter. In that case the display labels totals
+`since display attached` and keeps the baseline across viewer restarts.
+Each later guarded stage records the counters when it starts.
+
+Dependency sync displays the latest dependency identified in the tool log and
+the time since observed log, network or disk activity. Compilation uses task
+counts emitted by Ninja or Siso. It displays a bar when the tool supplies a
+total, and calculates rate and ETA after at least 45 seconds of observations.
+The pipeline clock includes earlier checkout, sync and setup stages in the
+same attempt. Estimated completion time reflects recent throughput.
+
+Hardware alerts remain visible in the upper pane. The viewer classifies kernel
+storage and OOM messages before the active pipeline as historical. New ATA
+errors, link resets, filesystem errors, OOM kills and SMART CRC increases
+remain latched for the pipeline. The viewer records events in
+`logs/hardware-events.jsonl` and keeps its monitoring state in
+`logs/dashboard-state.json`. Advisory thresholds are 85/95 °C for CPU,
+60/70 °C for SSD, 25/75% swap usage, and 60/35 GiB free disk for
+warning/critical. These dashboard thresholds do not control the build.
+The build's existing disk, kernel-storage and OOM guards remain independent.
+
+On Kurobuild the owner can enable SMART telemetry for the current boot once
+with `sudo bash ~/kiwie-worker/recipe/scripts/start-smart-telemetry.sh`.
+Its transient systemd timer reads `/dev/sda` roughly once per minute and
+publishes only SSD temperature and CRC count to a root-owned file in `/run`.
+The viewer needs no disk permissions. Missing or stale values appear
+unavailable. There is no change to sudo permissions.
+
+The lower pane follows the current stage log. Use PgUp or the mouse wheel
+to browse, `q` to return to live, and `Ctrl+b` then `d` to detach. On the
+physical monitor, Alt+F1 selects tty1 and Alt+F2 returns to the dashboard.
+Only the dashboard pane needs restarting when updating its presentation.
 
 ## Pixel handoff
 

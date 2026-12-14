@@ -19,9 +19,9 @@ if ! "${tmux_view[@]}" has-session -t "=$session" 2>/dev/null; then
     "${tmux_view[@]}" set-option -g history-limit 20000
     "${tmux_view[@]}" set-option -g status off
     "${tmux_view[@]}" bind-key -T root PageUp copy-mode -u
-    "${tmux_view[@]}" split-window -v -b -l 10 -t "$session:0.0" \
+    "${tmux_view[@]}" split-window -v -b -l 17 -t "$session:0.0" \
         "$viewer" "$script_dir/progress-display.py" dashboard "$workspace"
     "${tmux_view[@]}" select-pane -t "$session:0.1"
-    "${tmux_view[@]}" set-hook -g client-attached "resize-pane -t $session:0.0 -y 9"
+    "${tmux_view[@]}" set-hook -g client-attached "resize-pane -t $session:0.0 -y 17"
 fi
 exec "${tmux_view[@]}" attach-session -t "=$session"
