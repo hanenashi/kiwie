@@ -13,8 +13,12 @@
   addresses, signing keys, device serials and browser data out of commits and
   copied logs. Request owner interaction for sudo or device enrollment as
   needed. Keep sudo password-protected.
-- The Windows and Linux installations share hardware. Keep the worker's writes
-  on its Linux SSD. No hardware purchases, paid services or public releases
-  without owner authorization.
+- The Windows and Linux installations share hardware and the motherboard RTC.
+  Before the next Kurobuild boot or build resumption, follow the shared-clock
+  preflight in `hardware.md`; the December 2026 OS swap left Windows almost nine
+  hours behind until synchronization corrected it. Check both OS clock conventions
+  and agree on one before making changes. Keep the worker's writes on its Linux
+  SSD. No hardware purchases, paid services or public releases without owner
+  authorization.
 - Check an APK's application ID, signing and ABI before installing it. Preserve
   the Pixel's installed browsers and their data.

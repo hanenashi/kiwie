@@ -405,3 +405,22 @@ on Teneichan via Overture's `teneadb` and `adb install -r`. The update kept
 the app data. The APK installed on the phone matched the verified SHA-256,
 and Android reported a successful warm launch of Chromium's tabbed activity
 in 323 ms.
+
+## 2026-12-21 — Shared RTC investigation and next-session preparation
+
+The owner confirmed that the Windows system/data drives had been disconnected
+while the spare SSD ran Kurobuild Linux, then restored with the Linux disk
+inactive. Windows event logs show an almost nine-hour forward clock correction
+on 2026-12-14 at 23:33:16 Japan local time (14:33:16 UTC). Windows still uses a
+local-time RTC convention; the earlier Linux RTC setting was not recorded.
+A shared UTC/local RTC mismatch is the leading explanation, not a verified
+Linux configuration reading.
+
+A Windows time-server probe timed out until the owner allowed a time-related
+firewall prompt on 2026-12-21; three subsequent probes worked with an approximately
+3.33-second offset. No time-service resynchronization or clock-convention change
+was performed. Added a preflight to `hardware.md` and the agent startup rules so
+the next Beechan-controlled Kurobuild session checks both OS conventions and
+coordinates preparation before builds resume. The planned preferred convention
+is UTC for both systems, subject to the owner-assisted Windows/Linux steps and
+round-trip verification. Existing disks and build outputs were not changed.

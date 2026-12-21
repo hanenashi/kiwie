@@ -19,6 +19,62 @@ running kernel `6.8.0-155-generic` on x86-64.
 Kurobuild and Kurochan use the same physical desktop with separate operating
 system drives. The Windows and data drives were disconnected for this setup.
 
+## Shared-clock preflight before the next Kurobuild session
+
+Added 2026-12-21. Kurobuild and Kurochan share the motherboard real-time clock
+(RTC), even when the other operating system's disks are physically disconnected
+or disabled in firmware. Switching disks does not isolate that clock.
+
+Verified evidence:
+
+- Kurobuild ran Ubuntu on this hardware on 2026-12-14 with the Windows/data
+  drives disconnected, as recorded above and in `buildlog.md`.
+- Windows Kernel-General event 1 and Time-Service event 52 record a forward
+  correction of 32,399.739 seconds
+  (almost nine hours) at 2026-12-14 23:33:16 Japan local time.
+- On 2026-12-21 Windows used Tokyo Standard Time (UTC+09:00), with
+  `RealTimeIsUniversal` unset: its RTC convention remained local time.
+- Linux's RTC convention was not captured during the earlier build. A UTC/local
+  RTC mismatch strongly fits the exact offset, but is not directly verified.
+- On 2026-12-21 a Windows NTP probe initially timed out. After the owner allowed
+  a time-related firewall prompt, three probes succeeded and measured Windows
+  about 3.33 seconds behind `time.windows.com`. This verified probe connectivity,
+  not a completed Windows Time service resynchronization. No clock, registry,
+  service, or firewall settings were changed by the investigation.
+
+Preparation for the next OS switch, controlled from Beechan with the owner:
+
+1. Before leaving Windows, verify its UTC time, timezone and RTC convention.
+   Read-only PowerShell checks: `Get-Date -Format o`,
+   `(Get-Date).ToUniversalTime().ToString('o')`, `Get-TimeZone`, and
+   `Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\TimeZoneInformation`.
+   Use Windows' normal time synchronization and confirm success before switching;
+   keep the timezone at Tokyo. A stopped, manually triggered Windows Time service
+   alone is not proof of a fault.
+2. After booting Kurobuild, inspect `timedatectl status` and `date -u` through
+   Beechan before resuming a build. Check the displayed `RTC in local TZ` value
+   and the network synchronization status. Do not infer the RTC convention from
+   the displayed timezone or from UTC timestamps in build logs.
+3. Make an explicit, coordinated RTC-convention decision. Prefer UTC for both
+   systems: Linux should report `RTC in local TZ: no`, and Windows must be
+   deliberately configured for UTC RTC interpretation (`RealTimeIsUniversal=1`).
+   This is a planned preparation, not an applied change. Coordinate the Windows
+   administrator and Linux sudo steps with the owner, then synchronize and verify
+   both clocks. Do not blindly toggle one OS's RTC convention or manually shift
+   the clock by nine hours to compensate. Record the exact changes and results.
+4. On returning to Windows, confirm correct UTC/local time and successful network
+   synchronization, and check for another nine-hour correction. If time traffic
+   is blocked, diagnose the specific time-service/probe rule with the owner;
+   preserve firewall protection. Do not treat probe success as proof that all
+   applications or the time service have network permission.
+
+Keep this check in the next-session plan until both OS conventions and the
+round-trip behavior have been verified. No OS reinstall or disk repartitioning
+is needed for this clock-convention issue. It does not establish the cause of
+PIKER's separate Cloudflare challenge failures.
+
+Reference: [systemd RTC controls and UTC recommendation](https://www.freedesktop.org/software/systemd/man/latest/timedatectl.html).
+
 ## SSD health
 
 Initial SMART reported overall PASSED and 4,733 power-on hours. The drive also
