@@ -2,7 +2,9 @@
 
 **Kiwi je mrtvý, ať žije KIWIE!**
 
-Experimentální prohlížeč pro Android postavený na vlastním sestavení Chromia. Cílem není další univerzální prohlížeč, ale klient šitý na míru Okounu, Kapybaře a OPU.
+Experimentální prohlížeč pro Android postavený na vlastním sestavení Chromia, zaměřený na nový Okoun, klasický Okoun a OPU.
+
+Při práci se selektory začněte v [Okoun Gateway](https://github.com/hanenashi/okoun-gateway), v souboru `docs/okounguts.md`. Gateway spravuje slovníky `OkoungutsNew` a `OkoungutsClassic`. Integrace Kiwounu používá klasický Okoun na `prastary.okoun.cz`.
 
 ## Co už funguje
 

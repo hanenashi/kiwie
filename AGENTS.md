@@ -1,5 +1,11 @@
 # KIWIE working rules
 
+For Okoun integration, start in [Okoun Gateway](https://github.com/hanenashi/okoun-gateway)
+and read `docs/okounguts.md` and `START_HERE_FOR_CODEX.md`. Gateway owns both
+DOM dictionaries. Kiwoun uses `OkoungutsClassic` on `prastary.okoun.cz`.
+Use the Gateway asset at build time if Kiwie bundles it. Keep Kiwie's
+browser code and its packaging separate from selector maintenance in Gateway.
+
 - Beechan controls the experiment. Run fetches and builds as a regular user on
   Kurobuild or an explicitly approved worker.
 - Read `buildlog.md` and `hardware.md` before resuming. Check logs, disk and RAM
